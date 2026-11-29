@@ -29,3 +29,6 @@ firmware-linux-nonfree
 # Required tools for adding Brave's official APT repository
 ca-certificates
 gnupg
+
+# Graphical OS installer and Debian live-media integration
+calamares-settings-debian

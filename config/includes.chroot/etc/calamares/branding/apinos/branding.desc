@@ -1,0 +1,35 @@
+---
+componentName: apinos
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 980px,640px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+
+strings:
+  productName: ApinOS
+  shortProductName: ApinOS
+  version: "1.0"
+  shortVersion: "1.0"
+  versionedName: "ApinOS 1.0"
+  shortVersionedName: "ApinOS 1.0"
+  bootloaderEntryName: ApinOS
+  productUrl: "https://github.com/altavista21/ApinOS"
+  supportUrl: "https://github.com/altavista21/ApinOS/issues"
+  knownIssuesUrl: "https://github.com/altavista21/ApinOS/issues"
+  releaseNotesUrl: "https://github.com/altavista21/ApinOS/releases"
+  donateUrl: ""
+
+images:
+  productIcon: "apinos-logo.svg"
+  productLogo: "apinos-logo.svg"
+  productWelcome: "apinos-logo.svg"
+  productWallpaper: "apinos-wallpaper.svg"
+
+style:
+  SidebarBackground: "#102A43"
+  SidebarText: "#FFFFFF"
+  SidebarTextCurrent: "#FFFFFF"
+  SidebarBackgroundCurrent: "#247BA0"

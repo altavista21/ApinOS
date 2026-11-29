@@ -16,7 +16,7 @@ on:
         description: "Publish the built ISO as a GitHub Release"
         required: true
         type: boolean
-        default: true
+        default: false
       release_tag:
         description: "Release tag (for example v1.0.0)"
         required: true
@@ -71,7 +71,7 @@ jobs:
           retention-days: 90
 
       - name: Publish or update GitHub Release
-        if: (github.event_name == 'workflow_dispatch' && inputs.publish_release) || github.event_name == 'push'
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || 'v1.0.0' }}

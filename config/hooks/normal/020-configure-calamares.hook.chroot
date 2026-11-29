@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+
+SETTINGS="/etc/calamares/settings.conf"
+BRANDING_DIR="/etc/calamares/branding/apinos"
+
+if [ ! -f "$SETTINGS" ]; then
+  echo "Calamares settings were not installed; refusing to create a broken installer." >&2
+  exit 1
+fi
+
+install -d -m 0755 "$BRANDING_DIR"
+install -m 0644 /usr/share/icons/hicolor/scalable/apps/apinos-logo.svg "$BRANDING_DIR/apinos-logo.svg"
+install -m 0644 /usr/share/backgrounds/apinos/apinos-wallpaper.svg "$BRANDING_DIR/apinos-wallpaper.svg"
+
+if grep -qE '^branding:[[:space:]]*debian[[:space:]]*$' "$SETTINGS"; then
+  sed -i -E 's/^branding:[[:space:]]*debian[[:space:]]*$/branding: apinos/' "$SETTINGS"
+elif ! grep -qE '^branding:[[:space:]]*apinos[[:space:]]*$' "$SETTINGS"; then
+  echo "Could not identify the Debian Calamares branding entry." >&2
+  exit 1
+fi
+
+if grep -qE '^prompt-install:' "$SETTINGS"; then
+  sed -i -E 's/^prompt-install:.*/prompt-install: true/' "$SETTINGS"
+else
+  printf '\nprompt-install: true\n' >> "$SETTINGS"
+fi

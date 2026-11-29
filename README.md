@@ -58,13 +58,20 @@ Double-check the selected drive before writing. Choosing the wrong drive can era
 
 You may need to change the firmware boot order. Secure Boot compatibility has not yet been confirmed, so a test machine may require Secure Boot to be disabled. Change firmware security settings only if you understand the implications.
 
-### 4. Try the ApinOS live preview
+### 4. Install ApinOS
 
-The first preview ISO is intended to boot into a temporary XFCE live desktop. It is for evaluation only and does not include an operating-system installer.
+The live desktop includes the **Install ApinOS** application. It opens a graphical, step-by-step installer powered by Calamares.
 
-Use the live session to check display output, keyboard, touchpad, storage detection, networking, Brave Browser, and the XFCE Terminal. Files saved during the session may be lost after shutdown.
+1. Start the ApinOS live desktop and open **Applications → System → Install ApinOS**.
+2. Choose the language, location, and keyboard layout.
+3. Create your user account and computer name.
+4. Choose how to prepare the installation disk:
+   - **Erase disk:** automatically creates the required partitions and installs ApinOS. Every existing file and operating system on the selected disk will be deleted.
+   - **Manual partitioning:** lets an experienced user create or select partitions and assign mount points.
+5. Review the selected disk and installation summary carefully. Continue only when the target disk and all changes are correct.
+6. Wait for installation to finish, restart the computer, and remove the USB drive when prompted.
 
-**Installation is not available in this preview.** A separate installer (such as Calamares) must be integrated and tested before ApinOS can be installed to a computer. Do not use this preview as an installer or attempt to repartition a computer with it.
+**Important:** Back up your files before installing. The erase option is destructive. Never select a disk unless you have checked its model and capacity. The installer has not yet been validated on a broad range of physical hardware, so test it in a virtual machine or on a spare disk first.
 
 ## Using ApinOS
 
@@ -198,7 +205,7 @@ Restart the computer if an update replaces important system components such as t
 
 ### Administrative access
 
-The commands above use `sudo), which requires an account with administrator privileges. If your account does not have those privileges, do not try to bypass the restriction. Sign in with an authorized administrator account or ask the system administrator to perform the installation.
+The commands above use `sudo, which requires an account with administrator privileges. If your account does not have those privileges, do not try to bypass the restriction. Sign in with an authorized administrator account or ask the system administrator to perform the installation.
 
 ## Building ApinOS from Source
 
@@ -229,17 +236,9 @@ The build requires root privileges. Run it in a disposable virtual machine if yo
 
 ## Security and Testing
 
-The project includes automated checks intended to improve build quality:
+GitHub Actions builds the ISO and stores it as a workflow artifact. Release publishing is intentionally separate from ordinary push builds so an untested ISO does not silently replace the existing release.
 
-- GitHub Actions builds the ISO and refreshes package metadata on a weekly schedule.
-- Dependabot checks GitHub Actions and Cargo dependencies for available updates.
-- Trivy scans source files and configuration for vulnerabilities, misconfigurations, and exposed secrets.
-- ClamAV scans the assembled live filesystem for known malware signatures.
-- Trivy checks Debian packages in the assembled root filesystem for HIGH and CRITICAL vulnerabilities.
-- QEMU attempts to boot the ISO and checks for the graphical system target or LightDM startup.
-- A prerelease is published only after the required build, scan, and virtual boot jobs pass.
-
-These checks reduce risk but do not prove that an operating system is completely secure. They do not replace code review, manual installation testing, hardware compatibility testing, network testing, Secure Boot testing, or a full review of the installed system.
+At this stage, a successful workflow means the ISO build completed. It does **not** mean that the installer has passed end-to-end installation tests. The project still needs virtual-machine testing (including UEFI and legacy BIOS), manual-partition testing, first-boot checks, and physical-hardware compatibility testing before the ISO should be treated as a stable release.
 
 ## Repository Structure
 
