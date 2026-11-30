@@ -7,10 +7,16 @@ on:
     paths:
       - "apps/apinos-system-manager/**"
       - ".github/workflows/system-manager.yml"
+      - "scripts/build-iso.sh"
+      - ".github/workflows/build-iso.yml"
+      - ".github/dependabot.yml"
   pull_request:
     paths:
       - "apps/apinos-system-manager/**"
       - ".github/workflows/system-manager.yml"
+      - "scripts/build-iso.sh"
+      - ".github/workflows/build-iso.yml"
+      - ".github/dependabot.yml"
 
 permissions:
   contents: read
@@ -65,9 +71,13 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends curl ca-certificates pkg-config libgtk-4-dev
+          sudo apt-get install -y --no-install-recommends curl ca-certificates pkg-config libgtk-4-dev shellcheck
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Check ISO build script syntax and shell safety
+        run: |
+          bash -n scripts/build-iso.sh
+          shellcheck scripts/build-iso.sh
       - name: Verify formatting
         run: cargo fmt --manifest-path apps/apinos-system-manager/Cargo.toml -- --check
       - name: Verify dependency lockfile
