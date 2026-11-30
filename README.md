@@ -216,7 +216,7 @@ Install the build dependencies:
 
 ```sh
 sudo apt update
-sudo apt install -y live-build debootstrap xorriso squashfs-tools
+sudo apt install -y live-build debootstrap xorriso squashfs-tools cargo rustc pkg-config libgtk-4-dev
 ```
 
 Clone the repository and build:
