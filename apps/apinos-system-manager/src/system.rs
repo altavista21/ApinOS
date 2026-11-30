@@ -124,3 +124,24 @@ pub fn human_size(bytes: u64) -> String {
     }
     format!("{value:.1} {}", UNITS[unit])
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn formats_bytes_with_expected_units() {
+        assert_eq!(human_size(0), "0.0 B");
+        assert_eq!(human_size(1024), "1.0 KB");
+        assert_eq!(human_size(1024 * 1024), "1.0 MB");
+    }
+
+    #[test]
+    fn reads_basic_system_snapshot() {
+        let data = snapshot();
+        assert!(!data.os_name.trim().is_empty());
+        assert!(!data.kernel.trim().is_empty());
+        assert!(!data.uptime.trim().is_empty());
+    }
+}
