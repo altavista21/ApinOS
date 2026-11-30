@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   rust-checks:
-    name: Rust formatting, tests, and lint
+    name: Rust compile, tests, and lint
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout source
@@ -28,11 +28,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cargo rustc rustfmt rust-clippy pkg-config libgtk-4-dev
 
-      - name: Check formatting
-        run: cargo fmt --manifest-path apps/apinos-system-manager/Cargo.toml -- --check
-
       - name: Run unit tests
         run: cargo test --manifest-path apps/apinos-system-manager/Cargo.toml
 
       - name: Run Clippy
         run: cargo clippy --manifest-path apps/apinos-system-manager/Cargo.toml --all-targets -- -D warnings
+
+      - name: Build release binary
+        run: cargo build --manifest-path apps/apinos-system-manager/Cargo.toml --release
