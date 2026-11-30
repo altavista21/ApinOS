@@ -30,7 +30,7 @@ pub fn cpu_usage(previous: &mut Option<(u64, u64)>) -> Option<u8> {
         return None;
     }
     let idle = values[3].saturating_add(values[4]);
-    let total: u64 = values.iter().sum();
+    let total: u64 = values.iter().take(8).sum();
     let current = (total, idle);
     let result = (*previous).and_then(|(old_total, old_idle)| {
         let total_delta = total.saturating_sub(old_total);
