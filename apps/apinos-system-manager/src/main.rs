@@ -1,8 +1,11 @@
 mod system;
 
-use gtk4 as gtk;
 use gtk::prelude::*;
-use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Label, Orientation, ScrolledWindow, Stack};
+use gtk::{
+    Application, ApplicationWindow, Box as GtkBox, Button, Label, Orientation, ScrolledWindow,
+    Stack,
+};
+use gtk4 as gtk;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -58,22 +61,81 @@ fn build_ui(app: &Application) {
     stack.add_named(&dashboard.root, Some("dashboard"));
 
     let pages = [
-        ("hardware", "Perangkat Keras", "Ringkasan prosesor, memori, grafis, firmware, dan perangkat penyimpanan."),
-        ("performance", "Performa", "Pemantauan penggunaan CPU, memori, disk, jaringan, dan proses."),
-        ("services", "Layanan Sistem", "Pengelolaan layanan systemd dengan perlindungan layanan penting."),
-        ("network", "Jaringan", "Informasi koneksi, alamat IP, DNS, dan pemeriksaan jaringan."),
-        ("applications", "Aplikasi", "Pencarian, pemasangan, pembaruan, dan penghapusan paket APT."),
-        ("drivers", "Driver", "Informasi driver perangkat dan firmware yang tersedia."),
-        ("firewall", "Firewall", "Status firewall dan pengelolaan aturan keamanan jaringan."),
-        ("startup", "Aplikasi Startup", "Pengaturan aplikasi yang berjalan saat pengguna masuk."),
-        ("storage", "Penyimpanan", "Informasi disk, partisi, filesystem, dan kesehatan perangkat."),
-        ("security", "Keamanan", "Pemeriksaan konfigurasi keamanan dan pembaruan sistem."),
-        ("maintenance", "Pemeliharaan", "Pemeriksaan paket, cache, ruang disk, dan log sistem."),
-        ("diagnostics", "Diagnostik", "Pemeriksaan sistem dan pembuatan laporan diagnostik."),
-        ("about", "Tentang ApinOS", "Informasi versi dan komponen ApinOS System Manager."),
+        (
+            "hardware",
+            "Perangkat Keras",
+            "Ringkasan prosesor, memori, grafis, firmware, dan perangkat penyimpanan.",
+        ),
+        (
+            "performance",
+            "Performa",
+            "Pemantauan penggunaan CPU, memori, disk, jaringan, dan proses.",
+        ),
+        (
+            "services",
+            "Layanan Sistem",
+            "Pengelolaan layanan systemd dengan perlindungan layanan penting.",
+        ),
+        (
+            "network",
+            "Jaringan",
+            "Informasi koneksi, alamat IP, DNS, dan pemeriksaan jaringan.",
+        ),
+        (
+            "applications",
+            "Aplikasi",
+            "Pencarian, pemasangan, pembaruan, dan penghapusan paket APT.",
+        ),
+        (
+            "drivers",
+            "Driver",
+            "Informasi driver perangkat dan firmware yang tersedia.",
+        ),
+        (
+            "firewall",
+            "Firewall",
+            "Status firewall dan pengelolaan aturan keamanan jaringan.",
+        ),
+        (
+            "startup",
+            "Aplikasi Startup",
+            "Pengaturan aplikasi yang berjalan saat pengguna masuk.",
+        ),
+        (
+            "storage",
+            "Penyimpanan",
+            "Informasi disk, partisi, filesystem, dan kesehatan perangkat.",
+        ),
+        (
+            "security",
+            "Keamanan",
+            "Pemeriksaan konfigurasi keamanan dan pembaruan sistem.",
+        ),
+        (
+            "maintenance",
+            "Pemeliharaan",
+            "Pemeriksaan paket, cache, ruang disk, dan log sistem.",
+        ),
+        (
+            "diagnostics",
+            "Diagnostik",
+            "Pemeriksaan sistem dan pembuatan laporan diagnostik.",
+        ),
+        (
+            "about",
+            "Tentang ApinOS",
+            "Informasi versi dan komponen ApinOS System Manager.",
+        ),
     ];
 
-    add_nav_button(&nav, &stack, "dashboard", "view-grid-symbolic", "Ringkasan", true);
+    add_nav_button(
+        &nav,
+        &stack,
+        "dashboard",
+        "view-grid-symbolic",
+        "Ringkasan",
+        true,
+    );
     let section = Label::new(Some("PENGELOLAAN SISTEM"));
     section.add_css_class("nav-section");
     section.set_xalign(0.0);
@@ -115,7 +177,10 @@ fn build_ui(app: &Application) {
     topbar.append(&context);
     content_shell.append(&topbar);
 
-    let scroll = ScrolledWindow::builder().vexpand(true).hexpand(true).build();
+    let scroll = ScrolledWindow::builder()
+        .vexpand(true)
+        .hexpand(true)
+        .build();
     scroll.set_child(Some(&stack));
     content_shell.append(&scroll);
 
@@ -135,7 +200,11 @@ fn build_ui(app: &Application) {
             cpu_label.set_text(&format!("{value}%"));
         }
         if let Some((used, total)) = system::memory_usage() {
-            memory_label.set_text(&format!("{} / {}", system::human_size(used), system::human_size(total)));
+            memory_label.set_text(&format!(
+                "{} / {}",
+                system::human_size(used),
+                system::human_size(total)
+            ));
         }
         let current = system::snapshot();
         disk_label.set_text(&current.disk);
@@ -164,7 +233,9 @@ fn dashboard_page() -> DashboardWidgets {
     let title = Label::new(Some("Ringkasan Sistem"));
     title.add_css_class("page-title");
     title.set_xalign(0.0);
-    let subtitle = Label::new(Some("Pantau kondisi komputer dan informasi sistem dari satu tempat."));
+    let subtitle = Label::new(Some(
+        "Pantau kondisi komputer dan informasi sistem dari satu tempat.",
+    ));
     subtitle.add_css_class("page-subtitle");
     subtitle.set_xalign(0.0);
     subtitle.set_wrap(true);
@@ -180,9 +251,24 @@ fn dashboard_page() -> DashboardWidgets {
 
     let metrics = GtkBox::new(Orientation::Horizontal, 14);
     metrics.set_homogeneous(true);
-    metrics.append(&metric_card("CPU", &data.cpu_model, &cpu_value, &format!("{} logical core", data.cpu_cores)));
-    metrics.append(&metric_card("Memori", "RAM terpakai", &memory_value, "Pemantauan langsung"));
-    metrics.append(&metric_card("Penyimpanan", "Filesystem utama (/)", &disk_value, "Kapasitas terpakai"));
+    metrics.append(&metric_card(
+        "CPU",
+        &data.cpu_model,
+        &cpu_value,
+        &format!("{} logical core", data.cpu_cores),
+    ));
+    metrics.append(&metric_card(
+        "Memori",
+        "RAM terpakai",
+        &memory_value,
+        "Pemantauan langsung",
+    ));
+    metrics.append(&metric_card(
+        "Penyimpanan",
+        "Filesystem utama (/)",
+        &disk_value,
+        "Kapasitas terpakai",
+    ));
     page.append(&metrics);
 
     let details = GtkBox::new(Orientation::Horizontal, 14);
@@ -217,7 +303,12 @@ fn dashboard_page() -> DashboardWidgets {
     details.append(&status_card);
     page.append(&details);
 
-    DashboardWidgets { root: page, cpu_value, memory_value, disk_value }
+    DashboardWidgets {
+        root: page,
+        cpu_value,
+        memory_value,
+        disk_value,
+    }
 }
 
 fn metric_card(title: &str, detail: &str, value: &Label, footer: &str) -> GtkBox {
@@ -294,10 +385,19 @@ fn placeholder_page(title: &str, description: &str) -> GtkBox {
     page
 }
 
-fn add_nav_button(parent: &GtkBox, stack: &Stack, id: &'static str, icon: &str, title: &str, active: bool) {
+fn add_nav_button(
+    parent: &GtkBox,
+    stack: &Stack,
+    id: &'static str,
+    icon: &str,
+    title: &str,
+    active: bool,
+) {
     let button = Button::new();
     button.add_css_class("nav-button");
-    if active { button.add_css_class("nav-button-active"); }
+    if active {
+        button.add_css_class("nav-button-active");
+    }
     button.set_halign(gtk::Align::Fill);
 
     let row = GtkBox::new(Orientation::Horizontal, 12);
@@ -311,7 +411,9 @@ fn add_nav_button(parent: &GtkBox, stack: &Stack, id: &'static str, icon: &str, 
 
     button.connect_clicked({
         let stack = stack.clone();
-        move |_| { stack.set_visible_child_name(id); }
+        move |_| {
+            stack.set_visible_child_name(id);
+        }
     });
     parent.append(&button);
 }

@@ -24,8 +24,16 @@ pub fn snapshot() -> Snapshot {
 }
 
 pub fn cpu_usage(previous: &mut Option<(u64, u64)>) -> Option<u8> {
-    let line = fs::read_to_string("/proc/stat").ok()?.lines().next()?.to_owned();
-    let values: Vec<u64> = line.split_whitespace().skip(1).filter_map(|v| v.parse().ok()).collect();
+    let line = fs::read_to_string("/proc/stat")
+        .ok()?
+        .lines()
+        .next()?
+        .to_owned();
+    let values: Vec<u64> = line
+        .split_whitespace()
+        .skip(1)
+        .filter_map(|v| v.parse().ok())
+        .collect();
     if values.len() < 5 {
         return None;
     }
@@ -36,7 +44,8 @@ pub fn cpu_usage(previous: &mut Option<(u64, u64)>) -> Option<u8> {
         let total_delta = total.saturating_sub(old_total);
         let idle_delta = idle.saturating_sub(old_idle);
         (total_delta > 0).then(|| {
-            (100_u64.saturating_mul(total_delta.saturating_sub(idle_delta)) / total_delta).min(100) as u8
+            (100_u64.saturating_mul(total_delta.saturating_sub(idle_delta)) / total_delta).min(100)
+                as u8
         })
     });
     *previous = Some(current);
@@ -45,71 +54,123 @@ pub fn cpu_usage(previous: &mut Option<(u64, u64)>) -> Option<u8> {
 
 pub fn memory_usage() -> Option<(u64, u64)> {
     let content = fs::read_to_string("/proc/meminfo").ok()?;
-    let total = content.lines().find(|line| line.starts_with("MemTotal:"))?
-        .split_whitespace().nth(1)?.parse::<u64>().ok()?.saturating_mul(1024);
-    let available = content.lines().find(|line| line.starts_with("MemAvailable:"))?
-        .split_whitespace().nth(1)?.parse::<u64>().ok()?.saturating_mul(1024);
+    let total = content
+        .lines()
+        .find(|line| line.starts_with("MemTotal:"))?
+        .split_whitespace()
+        .nth(1)?
+        .parse::<u64>()
+        .ok()?
+        .saturating_mul(1024);
+    let available = content
+        .lines()
+        .find(|line| line.starts_with("MemAvailable:"))?
+        .split_whitespace()
+        .nth(1)?
+        .parse::<u64>()
+        .ok()?
+        .saturating_mul(1024);
     Some((total.saturating_sub(available), total))
 }
 
 fn read_os_name() -> String {
-    fs::read_to_string("/etc/os-release").ok()
-        .and_then(|content| content.lines().find(|line| line.starts_with("PRETTY_NAME=")).map(|line| {
-            line.trim_start_matches("PRETTY_NAME=").trim_matches('"').to_owned()
-        }))
+    fs::read_to_string("/etc/os-release")
+        .ok()
+        .and_then(|content| {
+            content
+                .lines()
+                .find(|line| line.starts_with("PRETTY_NAME="))
+                .map(|line| {
+                    line.trim_start_matches("PRETTY_NAME=")
+                        .trim_matches('"')
+                        .to_owned()
+                })
+        })
         .unwrap_or_else(|| "Linux".into())
 }
 
 fn read_cpu_model() -> String {
-    fs::read_to_string("/proc/cpuinfo").ok()
-        .and_then(|content| content.lines().find(|line| line.starts_with("model name"))
-            .and_then(|line| line.split_once(':').map(|(_, value)| value.trim().to_owned())))
+    fs::read_to_string("/proc/cpuinfo")
+        .ok()
+        .and_then(|content| {
+            content
+                .lines()
+                .find(|line| line.starts_with("model name"))
+                .and_then(|line| {
+                    line.split_once(':')
+                        .map(|(_, value)| value.trim().to_owned())
+                })
+        })
         .unwrap_or_else(|| "Tidak terdeteksi".into())
 }
 
 fn read_cpu_cores() -> String {
-    fs::read_to_string("/proc/cpuinfo").ok()
-        .map(|content| content.lines().filter(|line| line.starts_with("processor")).count().to_string())
+    fs::read_to_string("/proc/cpuinfo")
+        .ok()
+        .map(|content| {
+            content
+                .lines()
+                .filter(|line| line.starts_with("processor"))
+                .count()
+                .to_string()
+        })
         .filter(|value| value != "0")
         .unwrap_or_else(|| "Tidak diketahui".into())
 }
 
 fn read_memory() -> String {
-    memory_usage().map(|(used, total)| format!("{} / {}", human_size(used), human_size(total)))
+    memory_usage()
+        .map(|(used, total)| format!("{} / {}", human_size(used), human_size(total)))
         .unwrap_or_else(|| "Tidak tersedia".into())
 }
 
 fn read_disk() -> String {
-    let output = Command::new("df").args(["-B1", "--output=used,size", "/"]).output().ok();
-    output.and_then(|output| {
-        if !output.status.success() { return None; }
-        let text = String::from_utf8_lossy(&output.stdout);
-        let values: Vec<&str> = text.lines().nth(1)?.split_whitespace().collect();
-        if values.len() != 2 { return None; }
-        let used = values[0].parse::<u64>().ok()?;
-        let total = values[1].parse::<u64>().ok()?;
-        Some(format!("{} / {}", human_size(used), human_size(total)))
-    }).unwrap_or_else(|| "Tidak tersedia".into())
+    let output = Command::new("df")
+        .args(["-B1", "--output=used,size", "/"])
+        .output()
+        .ok();
+    output
+        .and_then(|output| {
+            if !output.status.success() {
+                return None;
+            }
+            let text = String::from_utf8_lossy(&output.stdout);
+            let values: Vec<&str> = text.lines().nth(1)?.split_whitespace().collect();
+            if values.len() != 2 {
+                return None;
+            }
+            let used = values[0].parse::<u64>().ok()?;
+            let total = values[1].parse::<u64>().ok()?;
+            Some(format!("{} / {}", human_size(used), human_size(total)))
+        })
+        .unwrap_or_else(|| "Tidak tersedia".into())
 }
 
 fn read_uptime() -> String {
-    fs::read_to_string("/proc/uptime").ok()
+    fs::read_to_string("/proc/uptime")
+        .ok()
         .and_then(|content| content.split_whitespace().next()?.parse::<f64>().ok())
         .map(|seconds| {
             let total = seconds as u64;
             let days = total / 86_400;
             let hours = (total % 86_400) / 3_600;
             let minutes = (total % 3_600) / 60;
-            if days > 0 { format!("{days} hari {hours} jam") }
-            else if hours > 0 { format!("{hours} jam {minutes} menit") }
-            else { format!("{minutes} menit") }
+            if days > 0 {
+                format!("{days} hari {hours} jam")
+            } else if hours > 0 {
+                format!("{hours} jam {minutes} menit")
+            } else {
+                format!("{minutes} menit")
+            }
         })
         .unwrap_or_else(|| "Tidak tersedia".into())
 }
 
 fn command_text(program: &str, args: &[&str]) -> Option<String> {
     let output = Command::new(program).args(args).output().ok()?;
-    if !output.status.success() { return None; }
+    if !output.status.success() {
+        return None;
+    }
     let value = String::from_utf8_lossy(&output.stdout).trim().to_owned();
     (!value.is_empty()).then_some(value)
 }
@@ -124,7 +185,6 @@ pub fn human_size(bytes: u64) -> String {
     }
     format!("{value:.1} {}", UNITS[unit])
 }
-
 
 #[cfg(test)]
 mod tests {
