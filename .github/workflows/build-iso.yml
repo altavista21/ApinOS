@@ -2,7 +2,7 @@ name: Build ApinOS ISO
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/apinos-2.0-system-manager]
     paths:
       - "config/**"
       - "scripts/**"
