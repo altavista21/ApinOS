@@ -74,6 +74,9 @@ jobs:
             bash ./scripts/build-iso.sh
           '
 
+      - name: Restore build artifact ownership
+        run: sudo chown -R "$(id -u):$(id -g)" build
+
       - name: Generate ISO SHA-256 checksum
         run: sha256sum build/apinos-amd64.iso > build/apinos-amd64.iso.sha256
 
