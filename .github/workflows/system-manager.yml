@@ -1,0 +1,38 @@
+name: ApinOS System Manager Checks
+
+on:
+  push:
+    branches:
+      - feature/apinos-2.0-system-manager
+    paths:
+      - "apps/apinos-system-manager/**"
+      - ".github/workflows/system-manager.yml"
+  pull_request:
+    paths:
+      - "apps/apinos-system-manager/**"
+      - ".github/workflows/system-manager.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  rust-checks:
+    name: Rust formatting, tests, and lint
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust and GTK4 development dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cargo rustc rustfmt clippy pkg-config libgtk-4-dev
+
+      - name: Check formatting
+        run: cargo fmt --manifest-path apps/apinos-system-manager/Cargo.toml -- --check
+
+      - name: Run unit tests
+        run: cargo test --manifest-path apps/apinos-system-manager/Cargo.toml
+
+      - name: Run Clippy
+        run: cargo clippy --manifest-path apps/apinos-system-manager/Cargo.toml --all-targets -- -D warnings
