@@ -16,6 +16,7 @@ The main desktop experience centers on the XFCE Terminal and Brave Browser. Apin
 - **Network:** NetworkManager
 - **Command-line tools:** Git, curl, btop, and neowofetch
 - **System utilities:** A small ApinOS system-information utility written in Rust
+- **System Manager:** ApinOS 2.0 adds a GTK4-based system dashboard with live CPU and memory monitoring; advanced administration modules are being developed in stages
 - **Kernel and firmware:** Debian-provided Linux kernel and selected firmware packages
 
 XFCE includes the desktop components and settings tools needed for a usable graphical session. ApinOS aims to avoid unnecessary preinstalled applications while allowing users to add the software they need.
@@ -215,7 +216,7 @@ Install the build dependencies:
 
 ```sh
 sudo apt update
-sudo apt install -y live-build debootstrap xorriso squashfs-tools
+sudo apt install -y live-build debootstrap xorriso squashfs-tools cargo rustc pkg-config libgtk-4-dev
 ```
 
 Clone the repository and build:
@@ -245,6 +246,8 @@ At this stage, a successful workflow means the ISO build completed. It does **no
 - `config/` — Debian Live Build configuration, package lists, and hooks
 - `scripts/` — ISO build scripts
 - `apps/apinos-info/` — Rust-based ApinOS system-information utility
+- `apps/apinos-system-manager/` — GTK4 desktop System Manager for ApinOS 2.0
+- `docs/APINOS-2.0-PRD.md` — product requirements and phased implementation plan
 - `.github/workflows/` — Automated build, scanning, and virtual boot workflow
 
 ## License

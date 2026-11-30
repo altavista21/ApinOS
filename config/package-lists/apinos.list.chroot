@@ -15,6 +15,9 @@ network-manager-gnome
 sudo
 live-config-systemd
 
+# GTK4 runtime for ApinOS System Manager
+libgtk-4-1
+
 # Command-line utilities
 git
 curl
