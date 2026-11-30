@@ -4,18 +4,29 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${ROOT_DIR}/build"
 LOG_FILE="${BUILD_DIR}/live-build.log"
+APP_OVERLAY="${ROOT_DIR}/config/includes.chroot/usr/bin/apinos-system-manager"
 
 if [[ "${EUID}" -ne 0 ]]; then
   echo "Run this script as root." >&2
   exit 1
 fi
 
-for tool in lb debootstrap xorriso dpkg awk; do
+for tool in lb debootstrap xorriso dpkg awk cargo pkg-config; do
   if ! command -v "${tool}" >/dev/null 2>&1; then
     echo "Missing required tool: ${tool}" >&2
     exit 1
   fi
 done
+
+if ! pkg-config --exists gtk4; then
+  echo "GTK4 development files are required (install libgtk-4-dev)." >&2
+  exit 1
+fi
+
+if [[ -e "${APP_OVERLAY}" ]]; then
+  echo "Refusing to overwrite an existing System Manager overlay: ${APP_OVERLAY}" >&2
+  exit 1
+fi
 
 mkdir -p "${BUILD_DIR}"
 cd "${ROOT_DIR}"
@@ -30,10 +41,22 @@ on_error() {
   log "ERROR: command failed at line ${BASH_LINENO[0]} (exit ${status})."
   exit "${status}"
 }
+cleanup_generated_app() {
+  rm -f -- "${APP_OVERLAY}"
+}
 trap on_error ERR
+trap cleanup_generated_app EXIT
 
 log "Starting ApinOS ISO build."
 log "Build directory: ${BUILD_DIR}"
+
+# Build the new application outside the live chroot, then stage only its runtime binary.
+log "Compiling ApinOS System Manager (Rust + GTK4)."
+cargo build \
+  --manifest-path "${ROOT_DIR}/apps/apinos-system-manager/Cargo.toml" \
+  --release \
+  --target-dir "${BUILD_DIR}/cargo-target"
+install -D -m 0755 "${BUILD_DIR}/cargo-target/release/apinos-system-manager" "${APP_OVERLAY}"
 
 # live-build's syslinux helper expects these files inside the target chroot.
 ISOLINUX_BIN="$(dpkg -L isolinux | awk '/\/isolinux\.bin$/ { print; exit }')"
