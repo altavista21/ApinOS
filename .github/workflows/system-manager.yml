@@ -16,34 +16,69 @@ permissions:
   contents: read
 
 jobs:
-  rust-checks:
-    name: Rust compile, tests, and lint
+  lock-dependencies:
+    name: Generate and commit Cargo.lock when missing
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
-      - name: Checkout source
+      - name: Checkout branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install Rust and GTK4 development dependencies
+        with:
+          ref: ${{ github.ref }}
+      - name: Install Rust toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cargo rustc rustfmt rust-clippy pkg-config libgtk-4-dev
+          sudo apt-get install -y --no-install-recommends curl ca-certificates
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Generate lockfile and format source once
+        run: |
+          set -euo pipefail
+          if [[ ! -f apps/apinos-system-manager/Cargo.lock ]]; then
+            cargo generate-lockfile --manifest-path apps/apinos-system-manager/Cargo.toml
+          fi
+          cargo fmt --manifest-path apps/apinos-system-manager/Cargo.toml
+          git add apps/apinos-system-manager/Cargo.lock apps/apinos-system-manager/src/
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore: lock and format System Manager dependencies"
+            git push
+          fi
 
-      - name: Format Rust sources
-        run: cargo fmt --manifest-path apps/apinos-system-manager/Cargo.toml
-
-      - name: Upload formatted Rust sources
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+  rust-checks:
+    name: Rust tests, lint, and dependency audit
+    if: always() && (github.event_name == 'pull_request' || needs.lock-dependencies.result == 'success')
+    needs: lock-dependencies
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout latest branch or pull request head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: apinos-system-manager-formatted-${{ github.run_number }}
-          path: apps/apinos-system-manager/src/
-          if-no-files-found: error
-          retention-days: 1
-
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+          persist-credentials: false
+      - name: Install Rust stable and GTK4 development files
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl ca-certificates pkg-config libgtk-4-dev
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Verify formatting
+        run: cargo fmt --manifest-path apps/apinos-system-manager/Cargo.toml -- --check
+      - name: Verify dependency lockfile
+        run: cargo metadata --locked --manifest-path apps/apinos-system-manager/Cargo.toml --format-version 1 > /dev/null
       - name: Run unit tests
-        run: cargo test --manifest-path apps/apinos-system-manager/Cargo.toml
-
+        run: cargo test --locked --manifest-path apps/apinos-system-manager/Cargo.toml
       - name: Run Clippy
-        run: cargo clippy --manifest-path apps/apinos-system-manager/Cargo.toml --all-targets -- -D warnings
-
+        run: cargo clippy --locked --manifest-path apps/apinos-system-manager/Cargo.toml --all-targets -- -D warnings
       - name: Build release binary
-        run: cargo build --manifest-path apps/apinos-system-manager/Cargo.toml --release
+        run: cargo build --locked --manifest-path apps/apinos-system-manager/Cargo.toml --release
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked --version 0.21.2
+      - name: Audit Rust dependencies
+        run: cargo audit --file apps/apinos-system-manager/Cargo.lock
