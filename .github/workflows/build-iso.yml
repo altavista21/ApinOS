@@ -13,15 +13,10 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the built ISO as a GitHub Release"
+        description: "Publish the tested ISO as ApinOS v2.0.0"
         required: true
         type: boolean
         default: false
-      release_tag:
-        description: "Release tag (for example v2.0.0)"
-        required: true
-        type: string
-        default: "v2.0.0"
 
 permissions:
   contents: read
@@ -34,12 +29,14 @@ jobs:
   build:
     name: Build ApinOS Debian 13 XFCE ISO
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
     timeout-minutes: 360
+    permissions:
+      contents: read
     steps:
-      - name: Checkout source
+      - name: Checkout source without persisting credentials
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Build ApinOS ISO with Debian live-build
         shell: bash
@@ -49,19 +46,33 @@ jobs:
           sudo apt-get install -y --no-install-recommends ca-certificates curl
           docker pull debian:trixie
           mkdir -p "$RUNNER_TEMP/apinos-apt-cache"
-          docker run --rm --privileged \
-            -v "$GITHUB_WORKSPACE:/work" \
-            -v "$RUNNER_TEMP/apinos-apt-cache:/var/cache/apt/archives" \
-            -w /work \
-            debian:trixie bash -lc '
-              set -euo pipefail
-              apt-get update
-              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-                live-build debootstrap debian-archive-keyring xorriso squashfs-tools \
-                isolinux syslinux-common ca-certificates curl git gnupg \
-                cargo rustc pkg-config libgtk-4-dev
-              bash ./scripts/build-iso.sh
-            '
+          docker_args=(
+            --rm
+            --cap-add=SYS_ADMIN
+            --cap-add=MKNOD
+            --device-cgroup-rule='b 7:* rmw'
+            --security-opt apparmor=unconfined
+            -v "$GITHUB_WORKSPACE:/work"
+            -v "$RUNNER_TEMP/apinos-apt-cache:/var/cache/apt/archives"
+            -w /work
+          )
+          if [[ -e /dev/loop-control ]]; then
+            docker_args+=(--device /dev/loop-control)
+          fi
+          docker run "${docker_args[@]}" debian:trixie bash -lc '
+            set -euo pipefail
+            for number in $(seq 0 7); do
+              if [[ ! -e "/dev/loop${number}" ]]; then
+                mknod -m 0660 "/dev/loop${number}" b 7 "${number}"
+              fi
+            done
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+              live-build debootstrap debian-archive-keyring xorriso squashfs-tools \
+              isolinux syslinux-common ca-certificates curl git gnupg \
+              cargo rustc pkg-config libgtk-4-dev
+            bash ./scripts/build-iso.sh
+          '
 
       - name: Upload ApinOS ISO
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -71,19 +82,6 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Publish or update GitHub Release
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY"
-          gh release upload "$RELEASE_TAG" build/apinos-amd64.iso \
-            --repo "$GITHUB_REPOSITORY" \
-            --clobber
-
       - name: Upload build diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -92,3 +90,49 @@ jobs:
           path: build/live-build.log
           if-no-files-found: ignore
           retention-days: 30
+
+  publish:
+    name: Publish ApinOS v2.0.0
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download ISO artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" \
+            --repo "$GITHUB_REPOSITORY" \
+            --name "apinos-iso-${GITHUB_RUN_NUMBER}" \
+            --dir build
+          test -s build/apinos-amd64.iso
+
+      - name: Create v2.0.0 release or add ISO without overwriting assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "Release publishing is allowed only from main." >&2
+            exit 1
+          fi
+          RELEASE_TAG="v2.0.0"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+              --jq '.assets[].name' | grep -Fxq 'apinos-amd64.iso'; then
+              echo "The ISO asset already exists in $RELEASE_TAG. Refusing to overwrite it." >&2
+              exit 1
+            fi
+            gh release upload "$RELEASE_TAG" build/apinos-amd64.iso --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$RELEASE_TAG" build/apinos-amd64.iso \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "ApinOS 2.0.0" \
+              --notes "ApinOS 2.0.0 release. Review the release notes and verify the ISO checksum before installation."
+          fi
