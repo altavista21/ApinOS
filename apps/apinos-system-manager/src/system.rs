@@ -14,7 +14,7 @@ pub struct Snapshot {
 pub fn snapshot() -> Snapshot {
     Snapshot {
         os_name: read_os_name(),
-        kernel: command_text("uname", &["-r"]).unwrap_or_else(|| "Tidak tersedia".into()),
+        kernel: command_text("/usr/bin/uname", &["-r"]).unwrap_or_else(|| "Tidak tersedia".into()),
         uptime: read_uptime(),
         cpu_model: read_cpu_model(),
         cpu_cores: read_cpu_cores(),
@@ -125,7 +125,7 @@ fn read_memory() -> String {
 }
 
 fn read_disk() -> String {
-    let output = Command::new("df")
+    let output = Command::new("/usr/bin/df")
         .args(["-B1", "--output=used,size", "/"])
         .output()
         .ok();
