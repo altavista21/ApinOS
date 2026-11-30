@@ -32,7 +32,7 @@ pub fn cpu_usage(previous: &mut Option<(u64, u64)>) -> Option<u8> {
     let idle = values[3].saturating_add(values[4]);
     let total: u64 = values.iter().sum();
     let current = (total, idle);
-    let result = previous.and_then(|(old_total, old_idle)| {
+    let result = (*previous).and_then(|(old_total, old_idle)| {
         let total_delta = total.saturating_sub(old_total);
         let idle_delta = idle.saturating_sub(old_idle);
         (total_delta > 0).then(|| {
@@ -115,7 +115,7 @@ fn command_text(program: &str, args: &[&str]) -> Option<String> {
 }
 
 pub fn human_size(bytes: u64) -> String {
-    const UNITS: [&str; 4] = ["B", "KB", "GB", "TB"];
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut value = bytes as f64;
     let mut unit = 0;
     while value >= 1024.0 && unit < UNITS.len() - 1 {
