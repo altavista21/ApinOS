@@ -18,10 +18,10 @@ on:
         type: boolean
         default: false
       release_tag:
-        description: "Release tag (for example v1.0.0)"
+        description: "Release tag (for example v2.0.0)"
         required: true
         type: string
-        default: "v1.0.0"
+        default: "v2.0.0"
 
 permissions:
   contents: read
@@ -58,7 +58,8 @@ jobs:
               apt-get update
               DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
                 live-build debootstrap debian-archive-keyring xorriso squashfs-tools \
-                isolinux syslinux-common ca-certificates curl git gnupg
+                isolinux syslinux-common ca-certificates curl git gnupg \
+                cargo rustc pkg-config libgtk-4-dev
               bash ./scripts/build-iso.sh
             '
 
