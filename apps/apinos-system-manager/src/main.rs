@@ -73,7 +73,7 @@ fn build_ui(app: &Application) {
         ("about", "Tentang ApinOS", "Informasi versi dan komponen ApinOS System Manager."),
     ];
 
-    add_nav_button(&nav, &stack, "dashboard", "⌂", "Ringkasan", true);
+    add_nav_button(&nav, &stack, "dashboard", "view-grid-symbolic", "Ringkasan", true);
     let section = Label::new(Some("PENGELOLAAN SISTEM"));
     section.add_css_class("nav-section");
     section.set_xalign(0.0);
@@ -295,10 +295,20 @@ fn placeholder_page(title: &str, description: &str) -> GtkBox {
 }
 
 fn add_nav_button(parent: &GtkBox, stack: &Stack, id: &'static str, icon: &str, title: &str, active: bool) {
-    let button = Button::with_label(&format!("{icon}   {title}"));
+    let button = Button::new();
     button.add_css_class("nav-button");
     if active { button.add_css_class("nav-button-active"); }
     button.set_halign(gtk::Align::Fill);
+
+    let row = GtkBox::new(Orientation::Horizontal, 12);
+    let image = gtk::Image::from_icon_name(icon);
+    image.set_pixel_size(18);
+    let label = Label::new(Some(title));
+    label.set_xalign(0.0);
+    row.append(&image);
+    row.append(&label);
+    button.set_child(Some(&row));
+
     button.connect_clicked({
         let stack = stack.clone();
         move |_| { stack.set_visible_child_name(id); }
@@ -308,11 +318,20 @@ fn add_nav_button(parent: &GtkBox, stack: &Stack, id: &'static str, icon: &str, 
 
 fn nav_icon(id: &str) -> &'static str {
     match id {
-        "hardware" => "▦", "performance" => "◴", "services" => "⚙",
-        "network" => "⌁", "applications" => "▣", "drivers" => "▤",
-        "firewall" => "⬡", "startup" => "↗", "storage" => "▱",
-        "security" => "◇", "maintenance" => "✦", "diagnostics" => "⌕",
-        "about" => "ⓘ", _ => "•",
+        "hardware" => "computer-symbolic",
+        "performance" => "utilities-system-monitor-symbolic",
+        "services" => "preferences-system-services-symbolic",
+        "network" => "network-wired-symbolic",
+        "applications" => "applications-system-symbolic",
+        "drivers" => "drive-harddisk-symbolic",
+        "firewall" => "security-high-symbolic",
+        "startup" => "system-run-symbolic",
+        "storage" => "drive-harddisk-symbolic",
+        "security" => "changes-prevent-symbolic",
+        "maintenance" => "system-software-update-symbolic",
+        "diagnostics" => "system-search-symbolic",
+        "about" => "help-about-symbolic",
+        _ => "applications-system-symbolic",
     }
 }
 
