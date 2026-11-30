@@ -64,8 +64,8 @@ jobs:
       - name: Build release binary
         run: cargo build --locked --manifest-path apps/apinos-system-manager/Cargo.toml --release
 
-      - name: Install cargo-audit
-        run: cargo install cargo-audit --locked --version 0.21.2
+      - name: Install current cargo-audit compatible with the advisory database
+        run: cargo install cargo-audit --locked
 
       - name: Audit Rust dependencies
         run: cargo audit --file apps/apinos-system-manager/Cargo.lock
