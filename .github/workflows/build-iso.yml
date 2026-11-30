@@ -129,12 +129,14 @@ jobs:
           fi
           RELEASE_TAG="v2.0.0"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets \
-              --jq '.assets[].name' | grep -Fxq 'apinos-amd64.iso'; then
-              echo "The ISO asset already exists in $RELEASE_TAG. Refusing to overwrite it." >&2
-              exit 1
-            fi
-            gh release upload "$RELEASE_TAG" build/apinos-amd64.iso --repo "$GITHUB_REPOSITORY"
+            existing_assets="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+            for asset in apinos-amd64.iso apinos-amd64.iso.sha256; do
+              if grep -Fxq "$asset" <<< "$existing_assets"; then
+                echo "Asset $asset already exists in $RELEASE_TAG. Refusing to overwrite it." >&2
+                exit 1
+              fi
+            done
+            gh release upload "$RELEASE_TAG" build/apinos-amd64.iso build/apinos-amd64.iso.sha256 --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$RELEASE_TAG" build/apinos-amd64.iso build/apinos-amd64.iso.sha256 \
               --repo "$GITHUB_REPOSITORY" \
