@@ -74,11 +74,16 @@ jobs:
             bash ./scripts/build-iso.sh
           '
 
-      - name: Upload ApinOS ISO
+      - name: Generate ISO SHA-256 checksum
+        run: sha256sum build/apinos-amd64.iso > build/apinos-amd64.iso.sha256
+
+      - name: Upload ApinOS ISO and checksum
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: apinos-iso-${{ github.run_number }}
-          path: build/apinos-amd64.iso
+          path: |
+            build/apinos-amd64.iso
+            build/apinos-amd64.iso.sha256
           if-no-files-found: error
           retention-days: 90
 
@@ -110,6 +115,7 @@ jobs:
             --name "apinos-iso-${GITHUB_RUN_NUMBER}" \
             --dir build
           test -s build/apinos-amd64.iso
+          test -s build/apinos-amd64.iso.sha256
 
       - name: Create v2.0.0 release or add ISO without overwriting assets
         env:
@@ -130,7 +136,7 @@ jobs:
             fi
             gh release upload "$RELEASE_TAG" build/apinos-amd64.iso --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$RELEASE_TAG" build/apinos-amd64.iso \
+            gh release create "$RELEASE_TAG" build/apinos-amd64.iso build/apinos-amd64.iso.sha256 \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "ApinOS 2.0.0" \
