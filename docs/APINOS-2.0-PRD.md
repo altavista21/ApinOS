@@ -119,4 +119,4 @@ New application code is isolated under `apps/apinos-system-manager/`. Integratio
 
 ## 9. Current implementation status
 
-The first implementation milestone has started. The application shell, module navigation, read-only system dashboard, live CPU/RAM refresh, desktop launcher, GTK4 runtime package, and ISO build integration are present on the development branch. Administrative modules are deliberately shown as not yet enabled. No ISO 2.0 has been built or published at this stage.
+The first implementation milestone has a working foundation on the development branch. GitHub CI has confirmed two unit tests pass, Clippy passes with warnings denied, and the release binary compiles. The application shell, module navigation, read-only system dashboard, live CPU/RAM refresh, desktop launcher, GTK4 runtime package, and ISO build integration are present. Administrative modules are deliberately shown as not yet enabled. Rust formatting still needs a clean final check. No ISO 2.0 has been built or published at this stage.
