@@ -26,7 +26,7 @@ jobs:
       - name: Install Rust and GTK4 development dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cargo rustc rustfmt clippy pkg-config libgtk-4-dev
+          sudo apt-get install -y --no-install-recommends cargo rustc rustfmt rust-clippy pkg-config libgtk-4-dev
 
       - name: Check formatting
         run: cargo fmt --manifest-path apps/apinos-system-manager/Cargo.toml -- --check
