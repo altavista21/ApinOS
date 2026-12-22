@@ -59,7 +59,9 @@ pub fn page() -> GtkBox {
             match simulate_upgrades() {
                 Ok(packages) if packages.is_empty() => {
                     status.set_text("Pemeriksaan selesai. Tidak ada pembaruan yang terdeteksi.");
-                    results.set_text("Semua paket yang tercatat pada indeks APT saat ini sudah mutakhir.");
+                    results.set_text(
+                        "Semua paket yang tercatat pada indeks APT saat ini sudah mutakhir.",
+                    );
                 }
                 Ok(packages) => {
                     status.set_text(&format!(
