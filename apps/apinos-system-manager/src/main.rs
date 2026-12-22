@@ -1,4 +1,6 @@
+mod hardware;
 mod system;
+mod updates;
 
 use gtk::prelude::*;
 use gtk::{
@@ -145,7 +147,11 @@ fn build_ui(app: &Application) {
     nav.append(&section);
 
     for (id, title, description) in pages {
-        let page = placeholder_page(title, description);
+        let page = match id {
+            "hardware" => hardware::page(),
+            "applications" => updates::page(),
+            _ => placeholder_page(title, description),
+        };
         stack.add_named(&page, Some(id));
         add_nav_button(&nav, &stack, id, nav_icon(id), title, false);
     }
