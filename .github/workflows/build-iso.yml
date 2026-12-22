@@ -8,6 +8,13 @@ on:
       - "scripts/**"
       - "apps/**"
       - ".github/workflows/build-iso.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "config/**"
+      - "scripts/**"
+      - "apps/**"
+      - ".github/workflows/build-iso.yml"
   schedule:
     - cron: "17 3 * * 0"
   workflow_dispatch:
@@ -27,6 +34,8 @@ concurrency:
 
 jobs:
   build:
+    # Do not run the privileged ISO container build for fork-controlled code.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     name: Build ApinOS Debian 13 XFCE ISO
     runs-on: ubuntu-24.04
     timeout-minutes: 360
