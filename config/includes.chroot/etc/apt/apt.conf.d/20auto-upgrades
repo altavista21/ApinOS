@@ -1,0 +1,9 @@
+// Refresh package indexes daily and install security updates automatically.
+// Debian's unattended-upgrades default origin policy limits this to security updates.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Download-Upgradeable-Packages "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+
+// Never reboot a user's computer automatically after applying updates.
+Unattended-Upgrade::Automatic-Reboot "false";
