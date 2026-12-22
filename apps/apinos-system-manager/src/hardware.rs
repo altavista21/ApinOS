@@ -106,7 +106,10 @@ fn read_cpu() -> (String, String) {
     let model = content
         .lines()
         .find(|line| line.starts_with("model name") || line.starts_with("Hardware"))
-        .and_then(|line| line.split_once(':').map(|(_, value)| value.trim().to_owned()))
+        .and_then(|line| {
+            line.split_once(':')
+                .map(|(_, value)| value.trim().to_owned())
+        })
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| "Tidak terdeteksi".into());
     let cores = content
@@ -151,7 +154,10 @@ fn read_gpus() -> String {
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        if !name.starts_with("card") || name[4..].contains('-') || !name[4..].chars().all(|c| c.is_ascii_digit()) {
+        if !name.starts_with("card")
+            || name[4..].contains('-')
+            || !name[4..].chars().all(|c| c.is_ascii_digit())
+        {
             continue;
         }
         let device = entry.path().join("device");
