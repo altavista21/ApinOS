@@ -1,3 +1,4 @@
+mod hardware;
 mod performance;
 mod system;
 
@@ -147,14 +148,16 @@ fn build_ui(app: &Application) {
 
     let performance_widgets = Rc::new(RefCell::new(None));
     for (id, title, description) in pages {
-        if id == "performance" {
-            let (page, widgets) = performance_page();
-            stack.add_named(&page, Some(id));
-            *performance_widgets.borrow_mut() = Some(widgets);
-        } else {
-            let page = placeholder_page(title, description);
-            stack.add_named(&page, Some(id));
-        }
+        let page = match id {
+            "hardware" => hardware::page(),
+            "performance" => {
+                let (page, widgets) = performance_page();
+                *performance_widgets.borrow_mut() = Some(widgets);
+                page
+            }
+            _ => placeholder_page(title, description),
+        };
+        stack.add_named(&page, Some(id));
         add_nav_button(&nav, &stack, id, nav_icon(id), title, false);
     }
 
