@@ -236,10 +236,8 @@ mod tests {
 
     #[test]
     fn parses_service_state_and_description() {
-        let unit = parse_line(
-            "NetworkManager.service loaded active running Network Manager",
-        )
-        .expect("service line should parse");
+        let unit = parse_line("NetworkManager.service loaded active running Network Manager")
+            .expect("service line should parse");
         assert_eq!(unit.name, "NetworkManager.service");
         assert_eq!(unit.active, "active");
         assert_eq!(unit.sub, "running");
