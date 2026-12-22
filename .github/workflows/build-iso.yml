@@ -44,7 +44,9 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ca-certificates curl
-          docker pull debian:trixie
+          # Pin the official Debian Trixie AMD64 build image to its published manifest digest.
+          DEBIAN_BUILD_IMAGE="debian:trixie-20261218@sha256:44d3090379a2b9c3035efbb6c4176fcd8f10c4ee8cb929b545126f6dc320b02f"
+          docker pull --platform=linux/amd64 "$DEBIAN_BUILD_IMAGE"
           mkdir -p "$RUNNER_TEMP/apinos-apt-cache"
           docker_args=(
             --rm
@@ -59,7 +61,7 @@ jobs:
           if [[ -e /dev/loop-control ]]; then
             docker_args+=(--device /dev/loop-control)
           fi
-          docker run "${docker_args[@]}" debian:trixie bash -lc '
+          docker run --platform=linux/amd64 "${docker_args[@]}" "$DEBIAN_BUILD_IMAGE" bash -lc '
             set -euo pipefail
             for number in $(seq 0 7); do
               if [[ ! -e "/dev/loop${number}" ]]; then
