@@ -234,7 +234,9 @@ fn build_ui(app: &Application) {
             ));
             let memory_percent = percentage(metrics.memory_used, metrics.memory_total);
             widgets.memory_bar.set_fraction(memory_percent);
-            widgets.memory_bar.set_text(Some(&format!("{:.0}%", memory_percent * 100.0)));
+            widgets
+                .memory_bar
+                .set_text(Some(&format!("{:.0}%", memory_percent * 100.0)));
 
             widgets.swap_value.set_text(&format!(
                 "{} / {}",
@@ -243,7 +245,9 @@ fn build_ui(app: &Application) {
             ));
             let swap_percent = percentage(metrics.swap_used, metrics.swap_total);
             widgets.swap_bar.set_fraction(swap_percent);
-            widgets.swap_bar.set_text(Some(&format!("{:.0}%", swap_percent * 100.0)));
+            widgets
+                .swap_bar
+                .set_text(Some(&format!("{:.0}%", swap_percent * 100.0)));
 
             widgets.load_value.set_text(&metrics.load_average);
             widgets.disk_value.set_text(&format!(
@@ -251,12 +255,13 @@ fn build_ui(app: &Application) {
                 performance::format_memory(metrics.disk_read_bytes),
                 performance::format_memory(metrics.disk_written_bytes)
             ));
-            widgets.process_value.set_text(&performance::format_processes(&metrics.processes));
+            widgets
+                .process_value
+                .set_text(&performance::format_processes(&metrics.processes));
         }
         gtk::glib::ControlFlow::Continue
     });
 }
-
 
 #[derive(Clone)]
 struct PerformanceWidgets {
@@ -316,7 +321,11 @@ fn performance_page() -> (GtkBox, PerformanceWidgets) {
 
     let resource_grid = GtkBox::new(Orientation::Vertical, 12);
     resource_grid.append(&performance_metric("Prosesor", &cpu_value, &cpu_bar));
-    resource_grid.append(&performance_metric("Memori fisik", &memory_value, &memory_bar));
+    resource_grid.append(&performance_metric(
+        "Memori fisik",
+        &memory_value,
+        &memory_bar,
+    ));
     resource_grid.append(&performance_metric("Memori swap", &swap_value, &swap_bar));
     page.append(&resource_grid);
 
@@ -380,11 +389,7 @@ fn performance_page() -> (GtkBox, PerformanceWidgets) {
     )
 }
 
-fn performance_metric(
-    title: &str,
-    value: &Label,
-    progress: &gtk::ProgressBar,
-) -> GtkBox {
+fn performance_metric(title: &str, value: &Label, progress: &gtk::ProgressBar) -> GtkBox {
     let card = GtkBox::new(Orientation::Vertical, 7);
     card.add_css_class("panel-card");
     let heading = Label::new(Some(title));
