@@ -1,5 +1,8 @@
 use gtk::prelude::*;
-use gtk::{Box as GtkBox, Button, Label, ListBox, Orientation, ScrolledWindow, SearchEntry, TextView, Window};
+use gtk::{
+    Box as GtkBox, Button, Label, ListBox, Orientation, ScrolledWindow, SearchEntry, TextView,
+    Window,
+};
 use gtk4 as gtk;
 use std::cell::RefCell;
 use std::process::Command;
@@ -177,13 +180,11 @@ fn render_services(list: &ListBox, summary: &Label, units: &[ServiceUnit], query
     }
 }
 
-
 fn is_valid_service_name(name: &str) -> bool {
     name.ends_with(".service")
         && name.len() <= 255
         && name.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || matches!(byte, b'-' | b'_' | b'.' | b'@' | b':')
+            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'@' | b':')
         })
 }
 
@@ -217,9 +218,7 @@ fn read_service_logs(name: &str) -> Result<String, String> {
 
 fn show_service_logs(name: &str) {
     let content = match read_service_logs(name) {
-        Ok(logs) if logs.trim().is_empty() => {
-            "Belum ada entri log untuk layanan ini.".to_owned()
-        }
+        Ok(logs) if logs.trim().is_empty() => "Belum ada entri log untuk layanan ini.".to_owned(),
         Ok(logs) => logs,
         Err(error) => error,
     };
