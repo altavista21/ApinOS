@@ -95,7 +95,9 @@ pub fn page() -> GtkBox {
 
 fn refresh_inventory(labels: &InventoryLabels) {
     let (model, cores) = read_cpu();
-    labels.cpu.set_text(&format!("{model}\nProsesor logis: {cores}"));
+    labels
+        .cpu
+        .set_text(&format!("{model}\nProsesor logis: {cores}"));
     labels.memory.set_text(&read_memory());
     labels.graphics.set_text(&read_gpus());
     labels
@@ -148,7 +150,10 @@ fn read_cpu() -> (String, String) {
     let model = content
         .lines()
         .find(|line| line.starts_with("model name") || line.starts_with("Hardware"))
-        .and_then(|line| line.split_once(':').map(|(_, value)| value.trim().to_owned()))
+        .and_then(|line| {
+            line.split_once(':')
+                .map(|(_, value)| value.trim().to_owned())
+        })
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| "Tidak terdeteksi".into());
     let cores = content
