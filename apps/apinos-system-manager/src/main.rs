@@ -252,8 +252,8 @@ fn build_ui(app: &Application) {
             widgets.load_value.set_text(&metrics.load_average);
             widgets.disk_value.set_text(&format!(
                 "Baca {}  ·  Tulis {}",
-                performance::format_memory(metrics.disk_read_bytes),
-                performance::format_memory(metrics.disk_written_bytes)
+                performance::format_io(metrics.disk_read_bytes),
+                performance::format_io(metrics.disk_written_bytes)
             ));
             widgets
                 .process_value
