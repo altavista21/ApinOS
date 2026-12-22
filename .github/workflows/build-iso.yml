@@ -101,7 +101,7 @@ jobs:
 
   publish:
     name: Publish ApinOS v2.0.0
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-24.04
     permissions:
