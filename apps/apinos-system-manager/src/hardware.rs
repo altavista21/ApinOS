@@ -145,6 +145,11 @@ fn read_dmi(name: &str) -> Option<String> {
     (!value.is_empty() && value != "Not Specified").then(|| value.to_owned())
 }
 
+fn is_drm_card(name: &str) -> bool {
+    name.strip_prefix("card")
+        .is_some_and(|suffix| !suffix.is_empty() && suffix.chars().all(|c| c.is_ascii_digit()))
+}
+
 fn read_gpus() -> String {
     let root = Path::new("/sys/class/drm");
     let Ok(entries) = fs::read_dir(root) else {
@@ -154,10 +159,7 @@ fn read_gpus() -> String {
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        if !name.starts_with("card")
-            || name[4..].contains('-')
-            || !name[4..].chars().all(|c| c.is_ascii_digit())
-        {
+        if !is_drm_card(&name) {
             continue;
         }
         let device = entry.path().join("device");
@@ -232,6 +234,16 @@ fn format_size(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::format_size;
+
+    #[test]
+    fn accepts_only_numbered_drm_card_entries() {
+        assert!(super::is_drm_card("card0"));
+        assert!(super::is_drm_card("card12"));
+        assert!(!super::is_drm_card("card"));
+        assert!(!super::is_drm_card("card0-DP-1"));
+        assert!(!super::is_drm_card("renderD128"));
+        assert!(!super::is_drm_card("cardx"));
+    }
 
     #[test]
     fn formats_memory_and_disk_sizes() {
