@@ -2,7 +2,7 @@ name: Build ApinOS ISO
 
 on:
   push:
-    branches: [main, feature/apinos-2.0-system-manager, security/pin-debian-build-image, feature/system-manager-performance]
+    branches: [main, feature/apinos-2.0-system-manager, security/pin-debian-build-image, feature/system-manager-performance, feature/system-manager-hardware]
     paths:
       - "config/**"
       - "scripts/**"
