@@ -150,7 +150,7 @@ fn read_processes() -> Vec<ProcessInfo> {
             })
         })
         .collect::<Vec<_>>();
-    processes.sort_by(|left, right| right.memory_kb.cmp(&left.memory_kb));
+    processes.sort_by_key(|process| std::cmp::Reverse(process.memory_kb));
     processes.truncate(10);
     processes
 }
@@ -170,7 +170,7 @@ fn parse_process_stat(content: &str) -> Option<(String, String)> {
     Some((name, state))
 }
 
-fn format_io(bytes: u64) -> String {
+pub fn format_io(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut value = bytes as f64;
     let mut unit = 0;
