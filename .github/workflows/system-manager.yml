@@ -4,8 +4,12 @@ on:
   push:
     branches:
       - feature/apinos-2.0-system-manager
+      - feature/security-only-auto-updates
     paths:
       - "apps/apinos-system-manager/**"
+      - "config/hooks/normal/**"
+      - "config/package-lists/**"
+      - "config/includes.chroot/etc/apt/**"
       - ".github/workflows/system-manager.yml"
       - "scripts/build-iso.sh"
       - ".github/workflows/build-iso.yml"
@@ -16,6 +20,9 @@ on:
       - main
     paths:
       - "apps/apinos-system-manager/**"
+      - "config/hooks/normal/**"
+      - "config/package-lists/**"
+      - "config/includes.chroot/etc/apt/**"
       - ".github/workflows/system-manager.yml"
       - "scripts/build-iso.sh"
       - ".github/workflows/build-iso.yml"
@@ -49,6 +56,24 @@ jobs:
         run: |
           bash -n scripts/build-iso.sh
           shellcheck scripts/build-iso.sh
+
+      - name: Check live-build hook syntax and shell safety
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' hook; do
+            sh -n "$hook"
+            shellcheck --shell=sh "$hook"
+          done < <(find config/hooks/normal -maxdepth 1 -type f -name '*.hook.chroot' -print0)
+
+      - name: Validate APT automatic security update configuration
+        run: |
+          set -euo pipefail
+          apt-config -c config/includes.chroot/etc/apt/apt.conf.d/20auto-upgrades dump > /tmp/apinos-apt-config.txt
+          grep -Fq 'APT::Periodic::Update-Package-Lists "1";' /tmp/apinos-apt-config.txt
+          grep -Fq 'APT::Periodic::Unattended-Upgrade "1";' /tmp/apinos-apt-config.txt
+          grep -Fq 'Unattended-Upgrade::Automatic-Reboot "false";' /tmp/apinos-apt-config.txt
+          grep -Fxq 'unattended-upgrades' <(grep -v '^[[:space:]]*#' config/package-lists/apinos.list.chroot)
 
       - name: Verify Rust formatting and dependency lockfile
         run: |
