@@ -45,8 +45,8 @@ fn read_cpu_usage(previous: &mut Option<(u64, u64)>) -> Option<u8> {
         let total_delta = current.0.saturating_sub(old.0);
         let idle_delta = current.1.saturating_sub(old.1);
         (total_delta > 0).then(|| {
-            (100_u64.saturating_mul(total_delta.saturating_sub(idle_delta)) / total_delta)
-                .min(100) as u8
+            (100_u64.saturating_mul(total_delta.saturating_sub(idle_delta)) / total_delta).min(100)
+                as u8
         })
     });
     *previous = Some(current);
@@ -162,7 +162,11 @@ fn parse_process_stat(content: &str) -> Option<(String, String)> {
         return None;
     }
     let name = content.get(open + 1..close)?.to_owned();
-    let state = content.get(close + 1..)?.split_whitespace().next()?.to_owned();
+    let state = content
+        .get(close + 1..)?
+        .split_whitespace()
+        .next()?
+        .to_owned();
     Some((name, state))
 }
 
