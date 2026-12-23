@@ -15,7 +15,6 @@ struct NetworkDevice {
     dns: String,
 }
 
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct WifiNetwork {
     in_use: bool,
@@ -241,12 +240,20 @@ fn scan_wifi() -> Result<Vec<WifiNetwork>, String> {
         }
         networks.push(WifiNetwork {
             in_use: fields[0] == "*",
-            ssid: if fields[1].is_empty() { "(SSID tersembunyi)".to_owned() } else { fields[1].clone() },
+            ssid: if fields[1].is_empty() {
+                "(SSID tersembunyi)".to_owned()
+            } else {
+                fields[1].clone()
+            },
             bssid: fields[2].clone(),
             channel: fields[3].clone(),
             rate: fields[4].clone(),
             signal: fields[5].clone(),
-            security: if fields[6].is_empty() { "Terbuka".to_owned() } else { fields[6].clone() },
+            security: if fields[6].is_empty() {
+                "Terbuka".to_owned()
+            } else {
+                fields[6].clone()
+            },
         });
     }
     Ok(networks)
