@@ -327,7 +327,7 @@ fn parse_root_disk_usage(output: &str) -> Option<(u64, u64, u8)> {
     let used = fields[0].parse::<u64>().ok()?;
     let available = fields[1].parse::<u64>().ok()?;
     let percent = fields[2].strip_suffix('%')?.parse::<u8>().ok()?;
-    Some((used, available, percent))
+    (percent <= 100).then_some((used, available, percent))
 }
 
 fn command_error(stderr: &[u8], fallback: &str) -> String {
