@@ -7,6 +7,7 @@ on:
       - feature/system-manager-performance
       - feature/system-manager-hardware
       - feature/system-manager-services
+      - feature/system-manager-service-logs
     paths:
       - "apps/apinos-system-manager/**"
       - ".github/workflows/system-manager.yml"

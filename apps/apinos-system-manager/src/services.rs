@@ -1,5 +1,8 @@
 use gtk::prelude::*;
-use gtk::{Box as GtkBox, Button, Label, ListBox, Orientation, ScrolledWindow, SearchEntry};
+use gtk::{
+    Box as GtkBox, Button, Label, ListBox, Orientation, ScrolledWindow, SearchEntry, TextView,
+    Window,
+};
 use gtk4 as gtk;
 use std::cell::RefCell;
 use std::process::Command;
@@ -166,8 +169,81 @@ fn render_services(list: &ListBox, summary: &Label, units: &[ServiceUnit], query
         row.append(&top);
         row.append(&description);
         row.append(&metadata);
+
+        let logs_button = Button::with_label("Lihat 100 baris log");
+        logs_button.set_halign(gtk::Align::Start);
+        let service_name = unit.name.clone();
+        logs_button.connect_clicked(move |_| show_service_logs(&service_name));
+        row.append(&logs_button);
+
         list.append(&row);
     }
+}
+
+fn is_valid_service_name(name: &str) -> bool {
+    name.ends_with(".service")
+        && name.len() <= 255
+        && name.bytes().all(|byte| {
+            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'@' | b':')
+        })
+}
+
+fn read_service_logs(name: &str) -> Result<String, String> {
+    if !is_valid_service_name(name) {
+        return Err("Nama layanan tidak valid.".into());
+    }
+
+    let output = Command::new("/usr/bin/journalctl")
+        .args([
+            "--unit",
+            name,
+            "--no-pager",
+            "--lines=100",
+            "--output=short-iso",
+        ])
+        .output()
+        .map_err(|error| format!("Tidak dapat menjalankan journalctl: {error}"))?;
+
+    if !output.status.success() {
+        let detail = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        return Err(if detail.is_empty() {
+            "Gagal membaca log layanan.".into()
+        } else {
+            format!("Gagal membaca log: {detail}")
+        });
+    }
+
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+fn show_service_logs(name: &str) {
+    let content = match read_service_logs(name) {
+        Ok(logs) if logs.trim().is_empty() => "Belum ada entri log untuk layanan ini.".to_owned(),
+        Ok(logs) => logs,
+        Err(error) => error,
+    };
+
+    let text = TextView::new();
+    text.set_editable(false);
+    text.set_cursor_visible(false);
+    text.set_monospace(true);
+    text.set_wrap_mode(gtk::WrapMode::WordChar);
+    text.buffer().set_text(&content);
+
+    let scroll = ScrolledWindow::builder()
+        .hexpand(true)
+        .vexpand(true)
+        .min_content_width(640)
+        .min_content_height(420)
+        .child(&text)
+        .build();
+    let window = Window::builder()
+        .title(format!("Log layanan: {name}"))
+        .default_width(820)
+        .default_height(560)
+        .child(&scroll)
+        .build();
+    window.present();
 }
 
 fn clear_list(list: &ListBox) {
@@ -232,6 +308,15 @@ mod tests {
             sub: fields[3].to_owned(),
             description: fields[4..].join(" "),
         })
+    }
+
+    #[test]
+    fn accepts_only_simple_service_unit_names() {
+        assert!(super::is_valid_service_name("NetworkManager.service"));
+        assert!(super::is_valid_service_name("dbus-broker.service"));
+        assert!(!super::is_valid_service_name("NetworkManager.service;id"));
+        assert!(!super::is_valid_service_name("../other.service"));
+        assert!(!super::is_valid_service_name("not-a-service"));
     }
 
     #[test]
