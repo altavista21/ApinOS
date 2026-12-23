@@ -326,7 +326,14 @@ fn connect_wifi(ssid: &str, security: &str) -> Result<String, String> {
     }
 
     let profile = Command::new("/usr/bin/nmcli")
-        .args(["--get-values", "connection.type", "connection", "show", "id", ssid])
+        .args([
+            "--get-values",
+            "connection.type",
+            "connection",
+            "show",
+            "id",
+            ssid,
+        ])
         .output()
         .map_err(|_| "NetworkManager CLI (nmcli) tidak ditemukan.".to_owned())?;
     if !profile.status.success()
