@@ -358,15 +358,15 @@ mod tests {
 
     #[test]
     fn ignores_systemctl_empty_result_footer() {
-        assert!(parse_failed_units("0 loaded units listed.\\n").is_empty());
-        assert_eq!(parse_failed_units("ssh.service loaded failed failed OpenSSH\\n"), vec!["ssh.service"]);
+        assert!(parse_failed_units("0 loaded units listed.\n").is_empty());
+        assert_eq!(parse_failed_units("ssh.service loaded failed failed OpenSSH\n"), vec!["ssh.service"]);
     }
 
     #[test]
     fn rejects_empty_or_incomplete_filesystem_output() {
         assert!(!valid_df_output(""));
         assert!(!valid_df_output("Filesystem Size Used Avail Use% Mounted on"));
-        assert!(valid_df_output("Filesystem Size Used Avail Use% Mounted on\\n/dev/sda1 20G 5G 14G 27% /"));
+        assert!(valid_df_output("Filesystem Size Used Avail Use% Mounted on\n/dev/sda1 20G 5G 14G 27% /"));
     }
 
     #[test]
