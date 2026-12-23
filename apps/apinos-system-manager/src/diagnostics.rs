@@ -139,7 +139,8 @@ fn check_failed_services() -> Finding {
                     title: "Layanan systemd gagal",
                     state: FindingState::Good,
                     status: "Tidak ada layanan gagal".to_owned(),
-                    detail: "Tidak ada unit .service berstatus failed pada keluaran systemctl.".to_owned(),
+                    detail: "Tidak ada unit .service berstatus failed pada keluaran systemctl."
+                        .to_owned(),
                 }
             } else {
                 Finding {
@@ -204,7 +205,11 @@ fn check_root_filesystem() -> Finding {
             let valid = valid_df_output(&detail);
             Finding {
                 title: "Filesystem root",
-                state: if valid { FindingState::Good } else { FindingState::Unavailable },
+                state: if valid {
+                    FindingState::Good
+                } else {
+                    FindingState::Unavailable
+                },
                 status: if valid {
                     "Informasi kapasitas tersedia".to_owned()
                 } else {
@@ -213,7 +218,8 @@ fn check_root_filesystem() -> Finding {
                 detail: if valid {
                     detail
                 } else {
-                    "df tidak mengembalikan header dan baris filesystem root yang dapat dibaca.".to_owned()
+                    "df tidak mengembalikan header dan baris filesystem root yang dapat dibaca."
+                        .to_owned()
                 },
             }
         }
@@ -359,14 +365,21 @@ mod tests {
     #[test]
     fn ignores_systemctl_empty_result_footer() {
         assert!(parse_failed_units("0 loaded units listed.\n").is_empty());
-        assert_eq!(parse_failed_units("ssh.service loaded failed failed OpenSSH\n"), vec!["ssh.service"]);
+        assert_eq!(
+            parse_failed_units("ssh.service loaded failed failed OpenSSH\n"),
+            vec!["ssh.service"]
+        );
     }
 
     #[test]
     fn rejects_empty_or_incomplete_filesystem_output() {
         assert!(!valid_df_output(""));
-        assert!(!valid_df_output("Filesystem Size Used Avail Use% Mounted on"));
-        assert!(valid_df_output("Filesystem Size Used Avail Use% Mounted on\n/dev/sda1 20G 5G 14G 27% /"));
+        assert!(!valid_df_output(
+            "Filesystem Size Used Avail Use% Mounted on"
+        ));
+        assert!(valid_df_output(
+            "Filesystem Size Used Avail Use% Mounted on\n/dev/sda1 20G 5G 14G 27% /"
+        ));
     }
 
     #[test]
