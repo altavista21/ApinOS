@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 #[derive(Clone)]
 struct StartupEntry {
@@ -295,7 +296,7 @@ fn append_entry(
     enabled.set_active(entry.enabled);
     enabled.set_sensitive(entry.user_managed);
     if entry.user_managed {
-        let reverting = Cell::new(false);
+        let reverting = Rc::new(Cell::new(false));
         enabled.connect_toggled({
             let path = entry.path.clone();
             let status = status.clone();
