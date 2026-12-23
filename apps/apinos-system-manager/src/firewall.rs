@@ -180,8 +180,9 @@ fn firewall_enabled() -> Result<bool, String> {
             format!("Gagal membaca status UFW: {detail}")
         });
     }
-    parse_firewall_status(&String::from_utf8_lossy(&output.stdout))
-        .ok_or_else(|| "Keluaran UFW tidak memuat status aktif atau nonaktif yang dikenali.".to_owned())
+    parse_firewall_status(&String::from_utf8_lossy(&output.stdout)).ok_or_else(|| {
+        "Keluaran UFW tidak memuat status aktif atau nonaktif yang dikenali.".to_owned()
+    })
 }
 
 fn parse_firewall_status(output: &str) -> Option<bool> {
@@ -261,12 +262,7 @@ fn valid_port_spec(value: &str) -> bool {
     }
 }
 
-fn run_ufw_action(
-    arguments: &[&str],
-    result: &Label,
-    status: &Label,
-    rules_list: &ListBox,
-) {
+fn run_ufw_action(arguments: &[&str], result: &Label, status: &Label, rules_list: &ListBox) {
     let mut command = Command::new("/usr/bin/pkexec");
     command.arg("/usr/sbin/ufw");
     if arguments.first() == Some(&"enable") {
@@ -281,19 +277,15 @@ fn run_ufw_action(
         .spawn()
     {
         Ok(child) => {
-            result.set_text("Perintah firewall berjalan. Menunggu autentikasi atau hasil operasi...");
+            result
+                .set_text("Perintah firewall berjalan. Menunggu autentikasi atau hasil operasi...");
             monitor_ufw_action(child, result.clone(), status.clone(), rules_list.clone());
         }
         Err(error) => result.set_text(&format!("Tidak dapat memulai PolicyKit: {error}")),
     }
 }
 
-fn monitor_ufw_action(
-    child: Child,
-    result: Label,
-    status: Label,
-    rules_list: ListBox,
-) {
+fn monitor_ufw_action(child: Child, result: Label, status: Label, rules_list: ListBox) {
     let child = std::rc::Rc::new(std::cell::RefCell::new(Some(child)));
     gtk::glib::timeout_add_seconds_local(1, move || {
         let mut child_ref = child.borrow_mut();
