@@ -1,6 +1,7 @@
 use gtk::prelude::*;
 use gtk::{Box as GtkBox, Button, CheckButton, Entry, Label, ListBox, Orientation, ScrolledWindow};
 use gtk4 as gtk;
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -294,14 +295,23 @@ fn append_entry(
     enabled.set_active(entry.enabled);
     enabled.set_sensitive(entry.user_managed);
     if entry.user_managed {
+        let reverting = Cell::new(false);
         enabled.connect_toggled({
             let path = entry.path.clone();
             let status = status.clone();
-            move |button| match set_entry_enabled(&path, button.is_active()) {
-                Ok(()) => status.set_text("Status aplikasi startup berhasil diperbarui."),
-                Err(error) => {
-                    button.set_active(!button.is_active());
-                    status.set_text(&error);
+            let reverting = reverting.clone();
+            move |button| {
+                if reverting.get() {
+                    return;
+                }
+                match set_entry_enabled(&path, button.is_active()) {
+                    Ok(()) => status.set_text("Status aplikasi startup berhasil diperbarui."),
+                    Err(error) => {
+                        reverting.set(true);
+                        button.set_active(!button.is_active());
+                        reverting.set(false);
+                        status.set_text(&error);
+                    }
                 }
             }
         });
