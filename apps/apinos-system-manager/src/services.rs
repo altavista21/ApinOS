@@ -204,7 +204,7 @@ fn render_services(
         stop.connect_clicked({
             let summary = summary.clone();
             let list = list.clone();
-            let units = units.clone();
+            let units = units_ref.clone();
             let query = query.to_owned();
             move |button| {
                 run_service_action("stop", &service_name, button, &summary, &list, &units, &query);
@@ -214,7 +214,7 @@ fn render_services(
         restart.connect_clicked({
             let summary = summary.clone();
             let list = list.clone();
-            let units = units.clone();
+            let units = units_ref.clone();
             let query = query.to_owned();
             move |button| {
                 run_service_action("restart", &service_name, button, &summary, &list, &units, &query);
