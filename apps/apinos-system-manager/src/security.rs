@@ -234,7 +234,10 @@ fn check_failed_services() -> Finding {
             title: "Layanan sistem gagal",
             state: FindingState::Unavailable,
             status: "Pemeriksaan gagal".to_owned(),
-            detail: command_error(&output.stderr, "Systemd tidak dapat menampilkan layanan gagal."),
+            detail: command_error(
+                &output.stderr,
+                "Systemd tidak dapat menampilkan layanan gagal.",
+            ),
         },
         Err(error) => Finding {
             title: "Layanan sistem gagal",
@@ -317,8 +320,12 @@ mod tests {
     fn requires_both_apt_periodic_settings_for_automatic_updates() {
         let enabled = "APT::Periodic::Update-Package-Lists \"1\";\nAPT::Periodic::Unattended-Upgrade \"1\";\n";
         assert!(automatic_updates_enabled(enabled));
-        assert!(!automatic_updates_enabled("APT::Periodic::Unattended-Upgrade \"1\";\n"));
-        assert!(!automatic_updates_enabled("APT::Periodic::Update-Package-Lists \"1\";\n"));
+        assert!(!automatic_updates_enabled(
+            "APT::Periodic::Unattended-Upgrade \"1\";\n"
+        ));
+        assert!(!automatic_updates_enabled(
+            "APT::Periodic::Update-Package-Lists \"1\";\n"
+        ));
         assert!(!automatic_updates_enabled(""));
     }
 
