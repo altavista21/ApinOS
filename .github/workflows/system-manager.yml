@@ -5,6 +5,7 @@ on:
     branches:
       - feature/apinos-2.0-system-manager
       - feature/system-manager-performance
+      - feature/system-manager-hardware
     paths:
       - "apps/apinos-system-manager/**"
       - ".github/workflows/system-manager.yml"

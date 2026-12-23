@@ -1,22 +1,8 @@
 name: Build ApinOS ISO
 
 on:
-  push:
-    branches: [main, feature/apinos-2.0-system-manager, security/pin-debian-build-image, feature/system-manager-performance]
-    paths:
-      - "config/**"
-      - "scripts/**"
-      - "apps/**"
-      - ".github/workflows/build-iso.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "config/**"
-      - "scripts/**"
-      - "apps/**"
-      - ".github/workflows/build-iso.yml"
-  schedule:
-    - cron: "17 3 * * 0"
+  # ISO builds are manual during feature development.
+  # Run workflow_dispatch only after the development features are ready.
   workflow_dispatch:
     inputs:
       publish_release:
