@@ -94,7 +94,7 @@ fn refresh_services(
     match read_services() {
         Ok(found) => {
             *units.borrow_mut() = found;
-            render_services(list, summary, &units.borrow(), query);
+            render_services(list, summary, units, query);
         }
         Err(error) => {
             units.borrow_mut().clear();
@@ -112,6 +112,7 @@ fn render_services(
     query: &str,
 ) {
     clear_list(list);
+    let units_ref = units.clone();
     let units_snapshot = units.borrow().clone();
     let units = units_snapshot.as_slice();
     let query = query.trim().to_lowercase();
@@ -193,7 +194,7 @@ fn render_services(
         start.connect_clicked({
             let summary = summary.clone();
             let list = list.clone();
-            let units = units.clone();
+            let units = units_ref.clone();
             let query = query.to_owned();
             move |button| {
                 run_service_action("start", &service_name, button, &summary, &list, &units, &query);
