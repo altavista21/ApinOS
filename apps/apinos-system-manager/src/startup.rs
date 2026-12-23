@@ -119,16 +119,14 @@ pub fn page() -> GtkBox {
         let status = status.clone();
         let user_dir = user_dir.clone();
         let system_dir = system_dir.clone();
-        move |_| {
-            match add_user_entry(&user_dir, &name_entry.text(), &exec_entry.text()) {
-                Ok(()) => {
-                    name_entry.set_text("");
-                    exec_entry.set_text("");
-                    add_result.set_text("Aplikasi berhasil ditambahkan ke startup pengguna.");
-                    refresh_entries(&entries, &status, &user_dir, &system_dir);
-                }
-                Err(error) => add_result.set_text(&error),
+        move |_| match add_user_entry(&user_dir, &name_entry.text(), &exec_entry.text()) {
+            Ok(()) => {
+                name_entry.set_text("");
+                exec_entry.set_text("");
+                add_result.set_text("Aplikasi berhasil ditambahkan ke startup pengguna.");
+                refresh_entries(&entries, &status, &user_dir, &system_dir);
             }
+            Err(error) => add_result.set_text(&error),
         }
     });
 
@@ -150,11 +148,15 @@ fn refresh_entries(list: &ListBox, status: &Label, user_dir: &Path, system_dir: 
     let mut entries = BTreeMap::new();
 
     if let Err(error) = collect_entries(system_dir, false, &mut entries) {
-        status.set_text(&format!("Tidak dapat membaca entri startup sistem: {error}"));
+        status.set_text(&format!(
+            "Tidak dapat membaca entri startup sistem: {error}"
+        ));
         return;
     }
     if let Err(error) = collect_entries(user_dir, true, &mut entries) {
-        status.set_text(&format!("Tidak dapat membaca entri startup pengguna: {error}"));
+        status.set_text(&format!(
+            "Tidak dapat membaca entri startup pengguna: {error}"
+        ));
         return;
     }
 
@@ -396,15 +398,16 @@ fn add_user_entry(directory: &Path, name: &str, exec: &str) -> Result<(), String
     let name = name.trim();
     let exec = exec.trim();
     if !valid_name(name) {
-        return Err("Nama aplikasi wajib diisi, maksimal 100 karakter, tanpa karakter kontrol.".to_owned());
+        return Err(
+            "Nama aplikasi wajib diisi, maksimal 100 karakter, tanpa karakter kontrol.".to_owned(),
+        );
     }
     if !valid_exec(exec) {
         return Err("Perintah wajib diisi, maksimal 512 karakter, satu baris, tanpa karakter kontrol.".to_owned());
     }
 
-    fs::create_dir_all(directory).map_err(|error| {
-        format!("Tidak dapat membuat direktori startup pengguna: {error}")
-    })?;
+    fs::create_dir_all(directory)
+        .map_err(|error| format!("Tidak dapat membuat direktori startup pengguna: {error}"))?;
 
     let filename = startup_filename(name);
     if filename.is_empty() {
@@ -412,7 +415,9 @@ fn add_user_entry(directory: &Path, name: &str, exec: &str) -> Result<(), String
     }
     let path = directory.join(filename);
     if path.exists() {
-        return Err("Entri dengan nama file tersebut sudah ada. Gunakan nama aplikasi lain.".to_owned());
+        return Err(
+            "Entri dengan nama file tersebut sudah ada. Gunakan nama aplikasi lain.".to_owned(),
+        );
     }
 
     let content = format!(
@@ -474,15 +479,11 @@ fn write_atomic(path: &Path, content: &[u8]) -> Result<(), String> {
 }
 
 fn valid_name(value: &str) -> bool {
-    !value.is_empty()
-        && value.chars().count() <= 100
-        && !value.chars().any(char::is_control)
+    !value.is_empty() && value.chars().count() <= 100 && !value.chars().any(char::is_control)
 }
 
 fn valid_exec(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= 512
-        && !value.chars().any(char::is_control)
+    !value.is_empty() && value.len() <= 512 && !value.chars().any(char::is_control)
 }
 
 fn startup_filename(name: &str) -> String {
@@ -527,7 +528,8 @@ mod tests {
 
     #[test]
     fn parses_application_desktop_entry() {
-        let content = "[Desktop Entry]\nType=Application\nName=Browser\nExec=firefox\nHidden=false\n";
+        let content =
+            "[Desktop Entry]\nType=Application\nName=Browser\nExec=firefox\nHidden=false\n";
         assert_eq!(
             parse_desktop_entry(content),
             Some(("Browser".to_owned(), "firefox".to_owned(), true))
