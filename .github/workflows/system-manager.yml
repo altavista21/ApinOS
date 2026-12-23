@@ -13,6 +13,7 @@ on:
       - feature/apinos-polkit-agent
       - feature/system-manager-network
       - feature/system-manager-wifi-scan
+      - feature/system-manager-wifi-connect
     paths:
       - "apps/apinos-system-manager/**"
       - ".github/workflows/system-manager.yml"
