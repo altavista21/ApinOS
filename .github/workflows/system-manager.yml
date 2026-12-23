@@ -13,8 +13,11 @@ on:
       - feature/system-manager-wifi-connect
       - feature/system-manager-wifi-password
       - feature/system-manager-storage
+      - feature/system-manager-drivers
     paths:
       - "apps/apinos-system-manager/**"
+      - "config/package-lists/**"
+      - "config/includes.chroot/**"
       - ".github/workflows/system-manager.yml"
       - "scripts/build-iso.sh"
       - ".github/workflows/build-iso.yml"
@@ -58,6 +61,13 @@ jobs:
         run: |
           bash -n scripts/build-iso.sh
           shellcheck scripts/build-iso.sh
+
+      - name: Validate PolicyKit agent configuration
+        run: |
+          grep -Fxq "lxpolkit" config/package-lists/apinos.list.chroot
+          test -f config/includes.chroot/etc/xdg/autostart/apinos-polkit-agent.desktop
+          grep -Fxq "Exec=/usr/bin/lxpolkit" config/includes.chroot/etc/xdg/autostart/apinos-polkit-agent.desktop
+          grep -Fxq "OnlyShowIn=XFCE;" config/includes.chroot/etc/xdg/autostart/apinos-polkit-agent.desktop
 
       - name: Verify Rust formatting and dependency lockfile
         run: |

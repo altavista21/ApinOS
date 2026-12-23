@@ -1,3 +1,4 @@
+mod drivers;
 mod hardware;
 mod network;
 mod performance;
@@ -152,6 +153,7 @@ fn build_ui(app: &Application) {
     let performance_widgets = Rc::new(RefCell::new(None));
     for (id, title, description) in pages {
         let page = match id {
+            "drivers" => drivers::page(),
             "hardware" => hardware::page(),
             "services" => services::page(),
             "network" => network::page(),
