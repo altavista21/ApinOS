@@ -15,6 +15,18 @@ struct NetworkDevice {
     dns: String,
 }
 
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct WifiNetwork {
+    in_use: bool,
+    ssid: String,
+    bssid: String,
+    channel: String,
+    rate: String,
+    signal: String,
+    security: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct NetworkSnapshot {
     state: String,
@@ -47,9 +59,14 @@ pub fn page() -> GtkBox {
     heading.append(&subtitle);
     page.append(&heading);
 
+    let actions = GtkBox::new(Orientation::Horizontal, 8);
     let refresh = Button::with_label("Perbarui informasi");
     refresh.set_halign(gtk::Align::Start);
-    page.append(&refresh);
+    actions.append(&refresh);
+    let scan = Button::with_label("Pindai jaringan Wi-Fi");
+    scan.set_halign(gtk::Align::Start);
+    actions.append(&scan);
+    page.append(&actions);
 
     let summary = GtkBox::new(Orientation::Vertical, 7);
     summary.add_css_class("panel-card");
@@ -58,11 +75,42 @@ pub fn page() -> GtkBox {
     let devices = GtkBox::new(Orientation::Vertical, 12);
     page.append(&devices);
 
+    let wifi_results = GtkBox::new(Orientation::Vertical, 10);
+    page.append(&wifi_results);
+    append_message(&wifi_results, "Pemindaian Wi-Fi belum dijalankan.");
+
     refresh_network_view(&summary, &devices);
     refresh.connect_clicked({
         let summary = summary.clone();
         let devices = devices.clone();
         move |_| refresh_network_view(&summary, &devices)
+    });
+    scan.connect_clicked({
+        let wifi_results = wifi_results.clone();
+        move |button| {
+            button.set_sensitive(false);
+            clear_box(&wifi_results);
+            append_message(&wifi_results, "Sedang memindai jaringan Wi-Fi...");
+            match scan_wifi() {
+                Ok(networks) => {
+                    clear_box(&wifi_results);
+                    let count = networks.len();
+                    append_message(&wifi_results, &format!("Ditemukan {count} jaringan Wi-Fi."));
+                    if networks.is_empty() {
+                        append_message(&wifi_results, "Tidak ada jaringan Wi-Fi yang terdeteksi.");
+                    } else {
+                        for network in networks {
+                            append_wifi_network(&wifi_results, &network);
+                        }
+                    }
+                }
+                Err(error) => {
+                    clear_box(&wifi_results);
+                    append_message(&wifi_results, &error);
+                }
+            }
+            button.set_sensitive(true);
+        }
     });
 
     page
@@ -170,6 +218,58 @@ fn device_value(name: &str, field: &str) -> String {
             }
         })
         .unwrap_or_else(|_| "Tidak tersedia".to_owned())
+}
+
+fn scan_wifi() -> Result<Vec<WifiNetwork>, String> {
+    let output = run_nmcli(&[
+        "--terse",
+        "--escape",
+        "yes",
+        "--fields",
+        "IN-USE,SSID,BSSID,CHAN,RATE,SIGNAL,SECURITY",
+        "device",
+        "wifi",
+        "list",
+        "--rescan",
+        "yes",
+    ])?;
+    let mut networks = Vec::new();
+    for line in output.lines().filter(|line| !line.trim().is_empty()) {
+        let fields = split_nmcli_fields(line);
+        if fields.len() != 7 {
+            continue;
+        }
+        networks.push(WifiNetwork {
+            in_use: fields[0] == "*",
+            ssid: if fields[1].is_empty() { "(SSID tersembunyi)".to_owned() } else { fields[1].clone() },
+            bssid: fields[2].clone(),
+            channel: fields[3].clone(),
+            rate: fields[4].clone(),
+            signal: fields[5].clone(),
+            security: if fields[6].is_empty() { "Terbuka".to_owned() } else { fields[6].clone() },
+        });
+    }
+    Ok(networks)
+}
+
+fn append_wifi_network(parent: &GtkBox, network: &WifiNetwork) {
+    let card = GtkBox::new(Orientation::Vertical, 6);
+    card.add_css_class("panel-card");
+    let title = if network.in_use {
+        format!("{} · Terhubung", network.ssid)
+    } else {
+        network.ssid.clone()
+    };
+    let heading = Label::new(Some(&title));
+    heading.add_css_class("card-heading");
+    heading.set_xalign(0.0);
+    card.append(&heading);
+    append_detail(&card, "BSSID", &network.bssid);
+    append_detail(&card, "Kanal", &network.channel);
+    append_detail(&card, "Kecepatan", &network.rate);
+    append_detail(&card, "Sinyal", &format!("{}%", network.signal));
+    append_detail(&card, "Keamanan", &network.security);
+    parent.append(&card);
 }
 
 fn valid_interface_name(name: &str) -> bool {
@@ -281,6 +381,15 @@ mod tests {
         assert!(!valid_interface_name("../wlan0"));
         assert!(!valid_interface_name("interface-name-too-long"));
         assert!(!valid_interface_name("wlan0;reboot"));
+    }
+
+    #[test]
+    fn parses_wifi_scan_rows_with_escaped_ssid() {
+        let fields = split_nmcli_fields(r"*:Office\\: Guest:AA\\:BB\\:CC\\:DD\\:EE\\:FF:6:300 Mbit/s:82:WPA2");
+        assert_eq!(fields.len(), 7);
+        assert_eq!(fields[1], "Office: Guest");
+        assert_eq!(fields[2], "AA:BB:CC:DD:EE:FF");
+        assert_eq!(fields[5], "82");
     }
 
     #[test]
