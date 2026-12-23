@@ -1,4 +1,5 @@
 name: ApinOS System Manager Checks
+# Run validation after synchronizing the Wi-Fi scan branch.
 # Validate the combined PolicyKit and Network Manager feature branch.
 
 on:
