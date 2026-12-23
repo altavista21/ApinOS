@@ -1,4 +1,5 @@
 mod drivers;
+mod firewall;
 mod hardware;
 mod network;
 mod performance;
@@ -154,6 +155,7 @@ fn build_ui(app: &Application) {
     for (id, title, description) in pages {
         let page = match id {
             "drivers" => drivers::page(),
+            "firewall" => firewall::page(),
             "hardware" => hardware::page(),
             "services" => services::page(),
             "network" => network::page(),

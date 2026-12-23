@@ -14,6 +14,7 @@ on:
       - feature/system-manager-wifi-password
       - feature/system-manager-storage
       - feature/system-manager-drivers
+      - feature/system-manager-firewall
     paths:
       - "apps/apinos-system-manager/**"
       - "config/package-lists/**"
@@ -65,6 +66,7 @@ jobs:
       - name: Validate PolicyKit agent configuration
         run: |
           grep -Fxq "lxpolkit" config/package-lists/apinos.list.chroot
+          grep -Fxq "ufw" config/package-lists/apinos.list.chroot
           test -f config/includes.chroot/etc/xdg/autostart/apinos-polkit-agent.desktop
           grep -Fxq "Exec=/usr/bin/lxpolkit" config/includes.chroot/etc/xdg/autostart/apinos-polkit-agent.desktop
           grep -Fxq "OnlyShowIn=XFCE;" config/includes.chroot/etc/xdg/autostart/apinos-polkit-agent.desktop
