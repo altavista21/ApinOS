@@ -61,7 +61,6 @@ pub fn page() -> GtkBox {
     rules_note.set_wrap(true);
     let port_entry = Entry::new();
     port_entry.set_placeholder_text(Some("Contoh: 443/tcp"));
-    port_entry.set_input_purpose(gtk::InputPurpose::Digits);
     let rule_actions = GtkBox::new(Orientation::Horizontal, 8);
     let allow = Button::with_label("Izinkan port");
     let deny = Button::with_label("Blokir port");
