@@ -1,5 +1,6 @@
 mod hardware;
 mod performance;
+mod services;
 mod system;
 
 use gtk::prelude::*;
@@ -150,6 +151,7 @@ fn build_ui(app: &Application) {
     for (id, title, description) in pages {
         let page = match id {
             "hardware" => hardware::page(),
+            "services" => services::page(),
             "performance" => {
                 let (page, widgets) = performance_page();
                 *performance_widgets.borrow_mut() = Some(widgets);
