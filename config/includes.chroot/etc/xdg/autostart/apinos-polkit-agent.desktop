@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ApinOS PolicyKit Authentication Agent
+Comment=Authentication agent for privileged system administration
+Exec=/usr/bin/lxpolkit
+TryExec=/usr/bin/lxpolkit
+Terminal=false
+NoDisplay=true
+OnlyShowIn=XFCE;
