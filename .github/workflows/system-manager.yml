@@ -18,6 +18,8 @@ on:
       - feature/system-manager-startup
       - feature/system-manager-security
       - feature/system-manager-maintenance
+      - feature/system-manager-maintenance
+      - feature/system-manager-diagnostics
     paths:
       - "apps/apinos-system-manager/**"
       - "config/package-lists/**"
