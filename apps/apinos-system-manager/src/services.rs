@@ -335,7 +335,7 @@ fn run_service_action(
         ),
         Err(error) => {
             pending.borrow_mut().remove(name);
-            refresh_services(list, &summary, &units, &pending, &query);
+            refresh_services(&list, &summary, &units, &pending, &query);
             summary.set_text(&format!("Tidak dapat memulai PolicyKit: {error}"));
         }
     }
