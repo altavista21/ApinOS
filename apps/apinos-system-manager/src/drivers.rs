@@ -76,10 +76,7 @@ fn refresh_devices(list: &ListBox, summary: &Label) {
         Err(error) => {
             summary.set_text(&error);
             summary.add_css_class("status-pending");
-            append_message(
-                list,
-                "Informasi driver tidak dapat dibaca dari sysfs.",
-            );
+            append_message(list, "Informasi driver tidak dapat dibaca dari sysfs.");
         }
     }
 }
@@ -145,7 +142,10 @@ fn class_category(value: &str) -> &'static str {
 }
 
 fn render_devices(list: &ListBox, summary: &Label, devices: &[PciDevice]) {
-    let bound = devices.iter().filter(|device| device.driver.is_some()).count();
+    let bound = devices
+        .iter()
+        .filter(|device| device.driver.is_some())
+        .count();
     let unbound = devices.len().saturating_sub(bound);
     summary.set_text(&format!(
         "{} perangkat PCI · {} terhubung ke driver · {} belum terikat",
@@ -179,10 +179,7 @@ fn append_device(list: &ListBox, device: &PciDevice) {
     card.add_css_class("panel-card");
     card.set_margin_bottom(6);
 
-    let heading = Label::new(Some(&format!(
-        "{} · {}",
-        device.category, device.address
-    )));
+    let heading = Label::new(Some(&format!("{} · {}", device.category, device.address)));
     heading.add_css_class("card-heading");
     heading.set_xalign(0.0);
     card.append(&heading);
@@ -190,7 +187,11 @@ fn append_device(list: &ListBox, device: &PciDevice) {
     append_detail(
         &card,
         "ID vendor : perangkat",
-        &format!("{} : {}", display_value(&device.vendor), display_value(&device.device)),
+        &format!(
+            "{} : {}",
+            display_value(&device.vendor),
+            display_value(&device.device)
+        ),
     );
     append_detail(
         &card,
