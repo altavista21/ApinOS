@@ -1,6 +1,6 @@
 mod hardware;
-mod performance;
 mod network;
+mod performance;
 mod services;
 mod system;
 
