@@ -283,7 +283,7 @@ fn monitor_ufw_status(
                     match parse_firewall_status(&output) {
                         Some(true) => {
                             status.set_text("Aktif · status firewall UFW terdeteksi aktif.")
-                        },
+                        }
                         Some(false) => status.set_text("Nonaktif · firewall UFW tidak aktif."),
                         None => status.set_text(
                             "Keluaran UFW tidak memuat status aktif atau nonaktif yang dikenali.",
