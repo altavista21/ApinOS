@@ -1,6 +1,7 @@
 mod drivers;
 mod firewall;
 mod hardware;
+mod maintenance;
 mod network;
 mod performance;
 mod security;
@@ -161,6 +162,7 @@ fn build_ui(app: &Application) {
             "hardware" => hardware::page(),
             "services" => services::page(),
             "network" => network::page(),
+            "maintenance" => maintenance::page(),
             "storage" => storage::page(),
             "startup" => startup::page(),
             "security" => security::page(),
