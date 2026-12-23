@@ -18,7 +18,7 @@ pub fn page() -> GtkBox {
     heading.add_css_class("page-title");
     heading.set_xalign(0.0);
     let intro = Label::new(Some(
-        "Kelola status firewall UFW dan aturan port masuk. Perubahan konfigurasi meminta autentikasi administrator.",
+        "Kelola status firewall UFW dan aturan port masuk. Mengaktifkan firewall dapat memengaruhi koneksi yang sedang berjalan. Perubahan meminta autentikasi administrator.",
     ));
     intro.add_css_class("page-subtitle");
     intro.set_xalign(0.0);
@@ -237,8 +237,12 @@ fn valid_port_spec(value: &str) -> bool {
 }
 
 fn run_ufw_action(arguments: &[&str], result: &Label) {
-    let output = Command::new("/usr/bin/pkexec")
-        .arg("/usr/sbin/ufw")
+    let mut command = Command::new("/usr/bin/pkexec");
+    command.arg("/usr/sbin/ufw");
+    if arguments.first() == Some(&"enable") {
+        command.arg("--force");
+    }
+    let output = command
         .args(arguments)
         .stdin(Stdio::null())
         .output();
