@@ -3,6 +3,7 @@ use gtk::{Box as GtkBox, Button, Label, ListBox, Orientation, ScrolledWindow};
 use gtk4 as gtk;
 use std::fs;
 use std::path::Path;
+use std::process::{Child, Command, Stdio};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct PciDevice {
@@ -28,7 +29,7 @@ pub fn page() -> GtkBox {
     heading.add_css_class("page-title");
     heading.set_xalign(0.0);
     let intro = Label::new(Some(
-        "Daftar perangkat PCI dan driver kernel Linux yang sedang terhubung. Halaman ini hanya membaca informasi sistem.",
+        "Deteksi perangkat PCI dan pasang paket firmware atau driver umum dari repositori Debian. Pemasangan meminta autentikasi administrator.",
     ));
     intro.add_css_class("page-subtitle");
     intro.set_xalign(0.0);
@@ -59,6 +60,61 @@ pub fn page() -> GtkBox {
         .build();
     page.append(&scroll);
 
+    let install_heading = Label::new(Some("Paket driver dan firmware"));
+    install_heading.add_css_class("card-heading");
+    install_heading.set_xalign(0.0);
+    page.append(&install_heading);
+
+    let install_note = Label::new(Some(
+        "Pilih paket sesuai perangkat. Paket diambil dari repositori Debian ApinOS.",
+    ));
+    install_note.add_css_class("muted-copy");
+    install_note.set_xalign(0.0);
+    install_note.set_wrap(true);
+    page.append(&install_note);
+
+    let install_status = Label::new(Some("Belum ada proses pemasangan."));
+    install_status.add_css_class("muted-copy");
+    install_status.set_xalign(0.0);
+    install_status.set_wrap(true);
+    page.append(&install_status);
+
+    let packages = [
+        ("Wi-Fi Intel", "firmware-iwlwifi"),
+        ("Wi-Fi Realtek", "firmware-realtek"),
+        ("Wi-Fi Broadcom", "firmware-brcm80211"),
+        ("Wi-Fi Qualcomm/Atheros", "firmware-atheros"),
+        ("Firmware perangkat lain", "firmware-misc-nonfree"),
+        ("Driver grafis NVIDIA", "nvidia-driver"),
+    ];
+    let install_buttons = GtkBox::new(Orientation::Vertical, 6);
+    for (label, package) in packages {
+        let row = GtkBox::new(Orientation::Horizontal, 8);
+        let description = Label::new(Some(&format!("{label} · {package}")));
+        description.set_xalign(0.0);
+        description.set_hexpand(true);
+        description.set_wrap(true);
+        let install = Button::with_label("Instal");
+        let package_name = package.to_owned();
+        install.connect_clicked({
+            let status = install_status.clone();
+            let button = install.clone();
+            let devices = list.clone();
+            let summary = summary.clone();
+            move |_| start_package_install(
+                &package_name,
+                &button,
+                &status,
+                &devices,
+                &summary,
+            )
+        });
+        row.append(&description);
+        row.append(&install);
+        install_buttons.append(&row);
+    }
+    page.append(&install_buttons);
+
     refresh_devices(&list, &summary);
     refresh.connect_clicked({
         let list = list.clone();
@@ -79,6 +135,96 @@ fn refresh_devices(list: &ListBox, summary: &Label) {
             append_message(list, "Informasi driver tidak dapat dibaca dari sysfs.");
         }
     }
+}
+
+
+fn start_package_install(
+    package: &str,
+    button: &Button,
+    status: &Label,
+    devices: &ListBox,
+    summary: &Label,
+) {
+    if !is_allowed_driver_package(package) {
+        status.set_text("Paket tidak termasuk daftar driver yang diizinkan.");
+        return;
+    }
+
+    button.set_sensitive(false);
+    status.set_text(&format!("Meminta autentikasi untuk memasang {package}..."));
+    match Command::new("/usr/bin/pkexec")
+        .args(["/usr/bin/apt-get", "install", "-y", "--", package])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        Ok(child) => monitor_install(
+            child,
+            package.to_owned(),
+            button.clone(),
+            status.clone(),
+            devices.clone(),
+            summary.clone(),
+        ),
+        Err(error) => {
+            status.set_text(&format!("Gagal memulai pemasangan: {error}"));
+            button.set_sensitive(true);
+        }
+    }
+}
+
+fn is_allowed_driver_package(package: &str) -> bool {
+    matches!(
+        package,
+        "firmware-iwlwifi"
+            | "firmware-realtek"
+            | "firmware-brcm80211"
+            | "firmware-atheros"
+            | "firmware-misc-nonfree"
+            | "nvidia-driver"
+    )
+}
+
+fn monitor_install(
+    child: Child,
+    package: String,
+    button: Button,
+    status: Label,
+    devices: ListBox,
+    summary: Label,
+) {
+    let child = std::rc::Rc::new(std::cell::RefCell::new(Some(child)));
+    gtk::glib::timeout_add_seconds_local(1, move || {
+        let mut child_ref = child.borrow_mut();
+        let Some(process) = child_ref.as_mut() else {
+            return gtk::glib::ControlFlow::Break;
+        };
+        match process.try_wait() {
+            Ok(Some(exit_status)) => {
+                child_ref.take();
+                button.set_sensitive(true);
+                if exit_status.success() {
+                    status.set_text(&format!(
+                        "Paket {package} berhasil dipasang. Segarkan daftar perangkat untuk memeriksa hasilnya."
+                    ));
+                    refresh_devices(&devices, &summary);
+                } else {
+                    status.set_text(&format!(
+                        "Pemasangan {package} gagal atau dibatalkan. Periksa autentikasi dan koneksi repositori."
+                    ));
+                }
+                gtk::glib::ControlFlow::Break
+            }
+            Ok(None) => gtk::glib::ControlFlow::Continue,
+            Err(error) => {
+                status.set_text(&format!("Tidak dapat memeriksa proses pemasangan: {error}"));
+                button.set_sensitive(true);
+                child_ref.take();
+                gtk::glib::ControlFlow::Break
+            }
+        }
+    });
 }
 
 fn read_pci_devices() -> Result<Vec<PciDevice>, String> {
