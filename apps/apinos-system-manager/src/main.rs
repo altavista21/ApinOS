@@ -4,8 +4,8 @@ mod hardware;
 mod network;
 mod performance;
 mod services;
-mod storage;
 mod startup;
+mod storage;
 mod system;
 
 use gtk::prelude::*;
