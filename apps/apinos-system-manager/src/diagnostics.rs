@@ -133,20 +133,20 @@ fn check_failed_services() -> Finding {
     ) {
         Ok(output) if output.status.success() => {
             let detail = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-            if detail.is_empty() {
+            let failed_units = parse_failed_units(&detail);
+            if failed_units.is_empty() {
                 Finding {
                     title: "Layanan systemd gagal",
                     state: FindingState::Good,
                     status: "Tidak ada layanan gagal".to_owned(),
-                    detail: "systemctl tidak melaporkan layanan dalam kondisi failed.".to_owned(),
+                    detail: "Tidak ada unit .service berstatus failed pada keluaran systemctl.".to_owned(),
                 }
             } else {
-                let count = detail.lines().count();
                 Finding {
                     title: "Layanan systemd gagal",
                     state: FindingState::Attention,
-                    status: format!("{count} entri perlu diperiksa"),
-                    detail,
+                    status: format!("{} layanan perlu diperiksa", failed_units.len()),
+                    detail: failed_units.join("\\n"),
                 }
             }
         }
@@ -201,11 +201,20 @@ fn check_root_filesystem() -> Finding {
     match run_command("/usr/bin/df", &["-P", "-h", "/"]) {
         Ok(output) if output.status.success() => {
             let detail = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+            let valid = valid_df_output(&detail);
             Finding {
                 title: "Filesystem root",
-                state: FindingState::Good,
-                status: "Informasi kapasitas tersedia".to_owned(),
-                detail,
+                state: if valid { FindingState::Good } else { FindingState::Unavailable },
+                status: if valid {
+                    "Informasi kapasitas tersedia".to_owned()
+                } else {
+                    "Keluaran kapasitas tidak valid".to_owned()
+                },
+                detail: if valid {
+                    detail
+                } else {
+                    "df tidak mengembalikan header dan baris filesystem root yang dapat dibaca.".to_owned()
+                },
             }
         }
         Ok(output) => command_failure(
@@ -286,6 +295,31 @@ fn check_boot_errors() -> Finding {
     }
 }
 
+fn parse_failed_units(output: &str) -> Vec<String> {
+    let mut units = Vec::new();
+    for line in output.lines() {
+        let Some(name) = line.split_whitespace().next() else {
+            continue;
+        };
+        if name.ends_with(".service") && !units.iter().any(|unit| unit == name) {
+            units.push(name.to_owned());
+        }
+    }
+    units
+}
+
+fn valid_df_output(output: &str) -> bool {
+    let mut lines = output.lines();
+    let Some(header) = lines.next() else {
+        return false;
+    };
+    let Some(filesystem) = lines.next() else {
+        return false;
+    };
+    header.split_whitespace().any(|field| field == "Filesystem")
+        && filesystem.split_whitespace().count() >= 6
+}
+
 fn run_command(program: &str, arguments: &[&str]) -> std::io::Result<std::process::Output> {
     Command::new(program).args(arguments).output()
 }
@@ -320,7 +354,20 @@ fn clear_box(container: &GtkBox) {
 
 #[cfg(test)]
 mod tests {
-    use super::{command_error, unavailable, FindingState};
+    use super::{command_error, parse_failed_units, unavailable, valid_df_output, FindingState};
+
+    #[test]
+    fn ignores_systemctl_empty_result_footer() {
+        assert!(parse_failed_units("0 loaded units listed.\\n").is_empty());
+        assert_eq!(parse_failed_units("ssh.service loaded failed failed OpenSSH\\n"), vec!["ssh.service"]);
+    }
+
+    #[test]
+    fn rejects_empty_or_incomplete_filesystem_output() {
+        assert!(!valid_df_output(""));
+        assert!(!valid_df_output("Filesystem Size Used Avail Use% Mounted on"));
+        assert!(valid_df_output("Filesystem Size Used Avail Use% Mounted on\\n/dev/sda1 20G 5G 14G 27% /"));
+    }
 
     #[test]
     fn uses_fallback_when_command_has_no_error_output() {
