@@ -666,7 +666,7 @@ mod tests {
         assert!(valid_wifi_password(&"a".repeat(64)));
         assert!(!valid_wifi_password("short"));
         assert!(!valid_wifi_password(&"g".repeat(64)));
-        assert!(!valid_wifi_password("password123\\n"));
+        assert!(!valid_wifi_password("password123\n"));
     }
 
     #[test]
