@@ -363,13 +363,7 @@ fn append_device(list: &ListBox, device: &PciDevice, summary: &Label) {
             let button = install.clone();
             let devices = list.clone();
             let summary = summary.clone();
-            move |_| start_package_install(
-                &package_name,
-                &button,
-                &status,
-                &devices,
-                &summary,
-            )
+            move |_| start_package_install(&package_name, &button, &status, &devices, &summary)
         });
         install_row.append(&install_status);
         install_row.append(&install);
