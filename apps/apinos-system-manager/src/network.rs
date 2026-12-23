@@ -1,7 +1,16 @@
 use gtk::prelude::*;
 use gtk::{Box as GtkBox, Button, Label, Orientation};
 use gtk4 as gtk;
+use std::ffi::CString;
+use std::fs::File;
+use std::io::{Seek, SeekFrom, Write};
+use std::os::fd::{AsRawFd, FromRawFd};
+use std::os::raw::{c_char, c_int, c_uint};
 use std::process::Command;
+
+extern "C" {
+    fn memfd_create(name: *const c_char, flags: c_uint) -> c_int;
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct NetworkDevice {
@@ -291,21 +300,85 @@ fn append_wifi_network(parent: &GtkBox, network: &WifiNetwork) {
     result.set_xalign(0.0);
     result.set_wrap(true);
     let result_label = result.clone();
+    let parent_window = parent
+        .root()
+        .and_then(|root| root.downcast::<gtk::Window>().ok());
     connect.connect_clicked(move |button| {
         button.set_sensitive(false);
-        result_label.set_text("Sedang menyambungkan...");
-        match connect_wifi(&ssid, &security) {
-            Ok(message) => result_label.set_text(&message),
-            Err(error) => result_label.set_text(&error),
+        if security == "Terbuka" {
+            result_label.set_text("Sedang menyambungkan...");
+            match connect_wifi(&ssid, &security, None) {
+                Ok(message) => result_label.set_text(&message),
+                Err(error) => result_label.set_text(&error),
+            }
+            button.set_sensitive(true);
+        } else if let Some(window) = parent_window.as_ref() {
+            prompt_wifi_password(
+                window,
+                ssid.clone(),
+                security.clone(),
+                button.clone(),
+                result_label.clone(),
+            );
+        } else {
+            result_label.set_text("Jendela utama tidak tersedia untuk meminta kata sandi.");
+            button.set_sensitive(true);
         }
-        button.set_sensitive(true);
     });
     card.append(&connect);
     card.append(&result);
     parent.append(&card);
 }
 
-fn connect_wifi(ssid: &str, security: &str) -> Result<String, String> {
+fn prompt_wifi_password(
+    parent: &gtk::Window,
+    ssid: String,
+    security: String,
+    button: Button,
+    result: Label,
+) {
+    let dialog = gtk::Dialog::with_buttons(
+        Some(&format!("Sambungkan ke {ssid}")),
+        Some(parent),
+        gtk::DialogFlags::MODAL,
+        &[
+            ("Batal", gtk::ResponseType::Cancel),
+            ("Sambungkan", gtk::ResponseType::Accept),
+        ],
+    );
+    let entry = gtk::Entry::new();
+    entry.set_visibility(false);
+    entry.set_input_purpose(gtk::InputPurpose::Password);
+    entry.set_placeholder_text(Some("Kata sandi Wi-Fi"));
+    entry.set_activates_default(true);
+    dialog.set_default_response(gtk::ResponseType::Accept);
+    dialog.content_area().append(&entry);
+
+    dialog.connect_response(move |dialog, response| {
+        if response == gtk::ResponseType::Accept {
+            let mut password = entry.text().to_string();
+            entry.set_text("");
+            result.set_text("Sedang menyambungkan...");
+            match connect_wifi(&ssid, &security, Some(&password)) {
+                Ok(message) => result.set_text(&message),
+                Err(error) => result.set_text(&error),
+            }
+            // Clear the temporary Rust copy of the password before it is dropped.
+            // SAFETY: Replacing UTF-8 bytes with zero bytes preserves valid UTF-8.
+            unsafe {
+                password.as_mut_vec().fill(0);
+            }
+            password.clear();
+        } else {
+            result.set_text("Penyambungan dibatalkan.");
+        }
+        button.set_sensitive(true);
+        dialog.close();
+    });
+    dialog.present();
+}
+
+fn connect_wifi(ssid: &str, security: &str, password: Option<&str>) -> Result<String, String> {
     if !connectable_ssid(ssid) {
         return Err("Nama jaringan Wi-Fi tidak valid.".to_owned());
     }
@@ -318,12 +391,20 @@ fn connect_wifi(ssid: &str, security: &str) -> Result<String, String> {
         if output.status.success() {
             return Ok(format!("Berhasil tersambung ke {ssid}."));
         }
-        let detail = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-        return Err(if detail.is_empty() {
-            "Gagal menyambungkan ke jaringan Wi-Fi terbuka.".to_owned()
-        } else {
-            detail
-        });
+        return Err(nmcli_error(
+            &output.stderr,
+            "Gagal menyambungkan ke jaringan Wi-Fi terbuka.",
+        ));
+    }
+
+    let password = password.ok_or_else(|| "Kata sandi Wi-Fi wajib diisi.".to_owned())?;
+    if !valid_wifi_password(password) {
+        return Err(
+            "Kata sandi WPA/WPA2 harus 8–63 karakter atau 64 digit heksadesimal.".to_owned(),
+        );
+    }
+    if security.contains("802.1X") || security.contains("WEP") {
+        return Err("Jaringan enterprise atau WEP belum didukung. ApinOS mendukung Wi-Fi pribadi WPA/WPA2/WPA3.".to_owned());
     }
 
     let profile = Command::new("/usr/bin/nmcli")
@@ -337,28 +418,110 @@ fn connect_wifi(ssid: &str, security: &str) -> Result<String, String> {
         ])
         .output()
         .map_err(|_| "NetworkManager CLI (nmcli) tidak ditemukan.".to_owned())?;
-    if !profile.status.success()
-        || String::from_utf8_lossy(&profile.stdout).trim() != "802-11-wireless"
-    {
+    let profile_exists = profile.status.success();
+    if profile_exists && String::from_utf8_lossy(&profile.stdout).trim() != "802-11-wireless" {
         return Err(
-            "Jaringan ini dilindungi kata sandi dan belum memiliki profil tersimpan. Sambungan aman untuk jaringan baru akan ditambahkan pada tahap berikutnya."
-                .to_owned(),
+            "Nama profil koneksi yang sama sudah digunakan oleh koneksi non-Wi-Fi.".to_owned(),
         );
     }
 
+    let key_management = if security.contains("WPA3") && !security.contains("WPA2") {
+        "sae"
+    } else {
+        "wpa-psk"
+    };
+    if !profile_exists {
+        let created = Command::new("/usr/bin/nmcli")
+            .args([
+                "connection",
+                "add",
+                "type",
+                "wifi",
+                "con-name",
+                ssid,
+                "ifname",
+                "*",
+                "ssid",
+                ssid,
+                "wifi-sec.key-mgmt",
+                key_management,
+                "wifi-sec.psk-flags",
+                "0",
+            ])
+            .output()
+            .map_err(|_| "NetworkManager CLI (nmcli) tidak ditemukan.".to_owned())?;
+        if !created.status.success() {
+            return Err(nmcli_error(&created.stderr, "Gagal membuat profil Wi-Fi."));
+        }
+    }
+
+    let credentials = create_password_memfd(password)?;
+    let password_file = format!("/proc/self/fd/{}", credentials.as_raw_fd());
     let output = Command::new("/usr/bin/nmcli")
-        .args(["--wait", "30", "connection", "up", "id", ssid])
+        .args([
+            "--wait",
+            "30",
+            "connection",
+            "up",
+            "id",
+            ssid,
+            "passwd-file",
+            password_file.as_str(),
+        ])
         .output()
         .map_err(|_| "NetworkManager CLI (nmcli) tidak ditemukan.".to_owned())?;
+
     if output.status.success() {
-        Ok(format!("Berhasil tersambung ke profil Wi-Fi {ssid}."))
+        Ok(format!("Berhasil tersambung ke jaringan Wi-Fi {ssid}."))
     } else {
-        let detail = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-        Err(if detail.is_empty() {
-            "Gagal mengaktifkan profil Wi-Fi tersimpan.".to_owned()
-        } else {
-            detail
-        })
+        let error = nmcli_error(
+            &output.stderr,
+            "Gagal menyambungkan ke jaringan Wi-Fi. Periksa kata sandi dan sinyal.",
+        );
+        if !profile_exists {
+            let _ = Command::new("/usr/bin/nmcli")
+                .args(["connection", "delete", "id", ssid])
+                .output();
+        }
+        Err(error)
+    }
+}
+
+fn create_password_memfd(password: &str) -> Result<File, String> {
+    if password.contains('\n') || password.contains('\r') {
+        return Err("Kata sandi mengandung karakter baris yang tidak didukung.".to_owned());
+    }
+    let name = CString::new("apinos-wifi-credentials")
+        .map_err(|_| "Tidak dapat menyiapkan kredensial Wi-Fi.".to_owned())?;
+    // SAFETY: name is a valid NUL-terminated string and flags=0 keeps the fd
+    // available to the nmcli child process through /proc/self/fd.
+    let fd = unsafe { memfd_create(name.as_ptr(), 0) };
+    if fd < 0 {
+        return Err("Tidak dapat membuat penyimpanan kredensial sementara di memori.".to_owned());
+    }
+    // SAFETY: memfd_create returned a new, owned file descriptor.
+    let mut file = unsafe { File::from_raw_fd(fd) };
+    writeln!(file, "802-11-wireless-security.psk:{password}")
+        .map_err(|_| "Gagal menyiapkan kredensial Wi-Fi sementara.".to_owned())?;
+    file.seek(SeekFrom::Start(0))
+        .map_err(|_| "Gagal membaca kredensial Wi-Fi sementara.".to_owned())?;
+    Ok(file)
+}
+
+fn valid_wifi_password(password: &str) -> bool {
+    if password.contains('\n') || password.contains('\r') {
+        return false;
+    }
+    (8..=63).contains(&password.len())
+        || (password.len() == 64 && password.bytes().all(|byte| byte.is_ascii_hexdigit()))
+}
+
+fn nmcli_error(stderr: &[u8], fallback: &str) -> String {
+    let detail = String::from_utf8_lossy(stderr).trim().to_owned();
+    if detail.is_empty() {
+        fallback.to_owned()
+    } else {
+        detail
     }
 }
 
@@ -495,6 +658,15 @@ mod tests {
         assert!(!connectable_ssid(""));
         assert!(!connectable_ssid("(SSID tersembunyi)"));
         assert!(!connectable_ssid(&"x".repeat(33)));
+    }
+
+    #[test]
+    fn validates_wifi_passwords_without_accepting_line_breaks() {
+        assert!(valid_wifi_password("password123"));
+        assert!(valid_wifi_password(&"a".repeat(64)));
+        assert!(!valid_wifi_password("short"));
+        assert!(!valid_wifi_password(&"g".repeat(64)));
+        assert!(!valid_wifi_password("password123\n"));
     }
 
     #[test]
