@@ -378,11 +378,7 @@ fn prompt_wifi_password(
     dialog.present();
 }
 
-fn connect_wifi(
-    ssid: &str,
-    security: &str,
-    password: Option<&str>,
-) -> Result<String, String> {
+fn connect_wifi(ssid: &str, security: &str, password: Option<&str>) -> Result<String, String> {
     if !connectable_ssid(ssid) {
         return Err("Nama jaringan Wi-Fi tidak valid.".to_owned());
     }
@@ -395,12 +391,17 @@ fn connect_wifi(
         if output.status.success() {
             return Ok(format!("Berhasil tersambung ke {ssid}."));
         }
-        return Err(nmcli_error(&output.stderr, "Gagal menyambungkan ke jaringan Wi-Fi terbuka."));
+        return Err(nmcli_error(
+            &output.stderr,
+            "Gagal menyambungkan ke jaringan Wi-Fi terbuka.",
+        ));
     }
 
     let password = password.ok_or_else(|| "Kata sandi Wi-Fi wajib diisi.".to_owned())?;
     if !valid_wifi_password(password) {
-        return Err("Kata sandi WPA/WPA2 harus 8–63 karakter atau 64 digit heksadesimal.".to_owned());
+        return Err(
+            "Kata sandi WPA/WPA2 harus 8–63 karakter atau 64 digit heksadesimal.".to_owned(),
+        );
     }
     if security.contains("802.1X") || security.contains("WEP") {
         return Err("Jaringan enterprise atau WEP belum didukung. ApinOS mendukung Wi-Fi pribadi WPA/WPA2/WPA3.".to_owned());
@@ -418,10 +419,10 @@ fn connect_wifi(
         .output()
         .map_err(|_| "NetworkManager CLI (nmcli) tidak ditemukan.".to_owned())?;
     let profile_exists = profile.status.success();
-    if profile_exists
-        && String::from_utf8_lossy(&profile.stdout).trim() != "802-11-wireless"
-    {
-        return Err("Nama profil koneksi yang sama sudah digunakan oleh koneksi non-Wi-Fi.".to_owned());
+    if profile_exists && String::from_utf8_lossy(&profile.stdout).trim() != "802-11-wireless" {
+        return Err(
+            "Nama profil koneksi yang sama sudah digunakan oleh koneksi non-Wi-Fi.".to_owned(),
+        );
     }
 
     let key_management = if security.contains("WPA3") && !security.contains("WPA2") {
@@ -473,7 +474,10 @@ fn connect_wifi(
     if output.status.success() {
         Ok(format!("Berhasil tersambung ke jaringan Wi-Fi {ssid}."))
     } else {
-        let error = nmcli_error(&output.stderr, "Gagal menyambungkan ke jaringan Wi-Fi. Periksa kata sandi dan sinyal.");
+        let error = nmcli_error(
+            &output.stderr,
+            "Gagal menyambungkan ke jaringan Wi-Fi. Periksa kata sandi dan sinyal.",
+        );
         if !profile_exists {
             let _ = Command::new("/usr/bin/nmcli")
                 .args(["connection", "delete", "id", ssid])
