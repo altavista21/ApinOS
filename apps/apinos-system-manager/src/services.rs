@@ -197,7 +197,15 @@ fn render_services(
             let units = units_ref.clone();
             let query = query.to_owned();
             move |button| {
-                run_service_action("start", &service_name, button, &summary, &list, &units, &query);
+                run_service_action(
+                    "start",
+                    &service_name,
+                    button,
+                    &summary,
+                    &list,
+                    &units,
+                    &query,
+                );
             }
         });
         let service_name = unit.name.clone();
@@ -207,7 +215,15 @@ fn render_services(
             let units = units_ref.clone();
             let query = query.to_owned();
             move |button| {
-                run_service_action("stop", &service_name, button, &summary, &list, &units, &query);
+                run_service_action(
+                    "stop",
+                    &service_name,
+                    button,
+                    &summary,
+                    &list,
+                    &units,
+                    &query,
+                );
             }
         });
         let service_name = unit.name.clone();
@@ -217,7 +233,15 @@ fn render_services(
             let units = units_ref.clone();
             let query = query.to_owned();
             move |button| {
-                run_service_action("restart", &service_name, button, &summary, &list, &units, &query);
+                run_service_action(
+                    "restart",
+                    &service_name,
+                    button,
+                    &summary,
+                    &list,
+                    &units,
+                    &query,
+                );
             }
         });
         actions.append(&start);
