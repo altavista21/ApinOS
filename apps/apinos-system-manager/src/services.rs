@@ -207,7 +207,7 @@ fn render_services(
         start.set_sensitive(unit.active != "active" && !action_pending);
         stop.set_sensitive(unit.active == "active" && !action_pending);
         restart.set_sensitive(!action_pending);
-        let action_buttons = vec![start.clone(), stop.clone(), restart.clone()];
+        let action_buttons = vec![start.downgrade(), stop.downgrade(), restart.downgrade()];
         let service_name = unit.name.clone();
         start.connect_clicked({
             let summary = summary.clone();
@@ -283,7 +283,7 @@ fn render_services(
 fn run_service_action(
     action: &str,
     name: &str,
-    buttons: &[Button],
+    buttons: &[gtk::glib::WeakRef<Button>],
     summary: &Label,
     list: &ListBox,
     units: &Rc<RefCell<Vec<ServiceUnit>>>,
@@ -300,7 +300,9 @@ fn run_service_action(
         return;
     }
     for button in buttons {
-        button.set_sensitive(false);
+        if let Some(button) = button.upgrade() {
+            button.set_sensitive(false);
+        }
     }
     summary.set_text(&format!("Meminta autentikasi untuk {action} {name}..."));
     match Command::new("/usr/bin/pkexec")
