@@ -96,11 +96,11 @@ pub fn page() -> GtkBox {
 
     let busy = Rc::new(Cell::new(false));
     let controls = vec![
-        refresh.clone(),
-        enable.clone(),
-        disable.clone(),
-        allow.clone(),
-        deny.clone(),
+        refresh.downgrade(),
+        enable.downgrade(),
+        disable.downgrade(),
+        allow.downgrade(),
+        deny.downgrade(),
     ];
     status.set_text("Tekan Segarkan untuk memeriksa status dan aturan UFW. Autentikasi administrator diperlukan.");
     append_message(&rules_list, "Status belum diperiksa.");
@@ -166,7 +166,7 @@ fn refresh_view(
     status: &Label,
     rules_list: &ListBox,
     busy: &Rc<Cell<bool>>,
-    controls: &[Button],
+    controls: &[gtk::glib::WeakRef<Button>],
 ) {
     if busy.replace(true) {
         status.set_text("Operasi firewall lain masih berjalan. Tunggu hingga selesai.");
@@ -220,7 +220,7 @@ fn monitor_ufw_status(
     status: Label,
     rules_list: ListBox,
     busy: Rc<Cell<bool>>,
-    controls: Vec<Button>,
+    controls: Vec<gtk::glib::WeakRef<Button>>,
 ) {
     let child = Rc::new(std::cell::RefCell::new(Some(child)));
     let mut exit_status = None;
@@ -326,9 +326,11 @@ fn parse_ufw_rules(output: &str) -> Vec<String> {
         .collect()
 }
 
-fn set_controls_sensitive(controls: &[Button], sensitive: bool) {
+fn set_controls_sensitive(controls: &[gtk::glib::WeakRef<Button>], sensitive: bool) {
     for control in controls {
-        control.set_sensitive(sensitive);
+        if let Some(control) = control.upgrade() {
+            control.set_sensitive(sensitive);
+        }
     }
 }
 
@@ -339,7 +341,7 @@ fn apply_port_rule(
     status: &Label,
     rules_list: &ListBox,
     busy: &Rc<Cell<bool>>,
-    controls: &[Button],
+    controls: &[gtk::glib::WeakRef<Button>],
 ) {
     let port = entry.text().trim().to_owned();
     if !valid_port_spec(&port) {
@@ -378,7 +380,7 @@ fn run_ufw_action(
     status: &Label,
     rules_list: &ListBox,
     busy: &Rc<Cell<bool>>,
-    controls: &[Button],
+    controls: &[gtk::glib::WeakRef<Button>],
 ) {
     if busy.replace(true) {
         result.set_text("Operasi firewall lain masih berjalan. Tunggu hingga selesai.");
@@ -423,7 +425,7 @@ fn monitor_ufw_action(
     status: Label,
     rules_list: ListBox,
     busy: Rc<Cell<bool>>,
-    controls: Vec<Button>,
+    controls: Vec<gtk::glib::WeakRef<Button>>,
 ) {
     let child = Rc::new(std::cell::RefCell::new(Some(child)));
     gtk::glib::timeout_add_seconds_local(1, move || {
