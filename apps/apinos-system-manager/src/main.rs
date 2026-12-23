@@ -4,6 +4,7 @@ mod hardware;
 mod network;
 mod performance;
 mod services;
+mod startup;
 mod storage;
 mod system;
 
@@ -160,6 +161,7 @@ fn build_ui(app: &Application) {
             "services" => services::page(),
             "network" => network::page(),
             "storage" => storage::page(),
+            "startup" => startup::page(),
             "performance" => {
                 let (page, widgets) = performance_page();
                 *performance_widgets.borrow_mut() = Some(widgets);
