@@ -1,10 +1,10 @@
 use gtk::prelude::*;
 use gtk::{Box as GtkBox, Button, Entry, Label, ListBox, Orientation, ScrolledWindow};
 use gtk4 as gtk;
+use std::cell::Cell;
 use std::io::Read;
 use std::process::{Child, Command, Stdio};
 use std::rc::Rc;
-use std::cell::Cell;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 pub fn page() -> GtkBox {
@@ -131,7 +131,14 @@ pub fn page() -> GtkBox {
         let busy = busy.clone();
         let controls = controls.clone();
         move |_| {
-            run_ufw_action(&["disable"], &result, &status, &rules_list, &busy, &controls);
+            run_ufw_action(
+                &["disable"],
+                &result,
+                &status,
+                &rules_list,
+                &busy,
+                &controls,
+            );
         }
     });
 
@@ -143,7 +150,15 @@ pub fn page() -> GtkBox {
         let busy = busy.clone();
         let controls = controls.clone();
         move |_| {
-            apply_port_rule(&port_entry, "allow", &result, &status, &rules_list, &busy, &controls);
+            apply_port_rule(
+                &port_entry,
+                "allow",
+                &result,
+                &status,
+                &rules_list,
+                &busy,
+                &controls,
+            );
         }
     });
 
@@ -155,7 +170,15 @@ pub fn page() -> GtkBox {
         let busy = busy.clone();
         let controls = controls.clone();
         move |_| {
-            apply_port_rule(&port_entry, "deny", &result, &status, &rules_list, &busy, &controls);
+            apply_port_rule(
+                &port_entry,
+                "deny",
+                &result,
+                &status,
+                &rules_list,
+                &busy,
+                &controls,
+            );
         }
     });
 
@@ -258,9 +281,13 @@ fn monitor_ufw_status(
                 set_controls_sensitive(&controls, true);
                 if exit_status.is_some_and(|result| result.success()) {
                     match parse_firewall_status(&output) {
-                        Some(true) => status.set_text("Aktif · status firewall UFW terdeteksi aktif."),
+                        Some(true) => {
+                            status.set_text("Aktif · status firewall UFW terdeteksi aktif.")
+                        },
                         Some(false) => status.set_text("Nonaktif · firewall UFW tidak aktif."),
-                        None => status.set_text("Keluaran UFW tidak memuat status aktif atau nonaktif yang dikenali."),
+                        None => status.set_text(
+                            "Keluaran UFW tidak memuat status aktif atau nonaktif yang dikenali.",
+                        ),
                     }
                     clear_list(&rules_list);
                     let rules = parse_ufw_rules(&output);
@@ -401,7 +428,8 @@ fn run_ufw_action(
         .spawn()
     {
         Ok(child) => {
-            result.set_text("Perintah firewall berjalan. Menunggu autentikasi atau hasil operasi...");
+            result
+                .set_text("Perintah firewall berjalan. Menunggu autentikasi atau hasil operasi...");
             monitor_ufw_action(
                 child,
                 result.clone(),
@@ -507,7 +535,10 @@ mod tests {
     #[test]
     fn ignores_rule_headers_and_malformed_numbered_lines() {
         let output = "Status: inactive\nTo Action From\n-- ------ ----\n[ x] malformed\n[ 3] 443/tcp DENY IN Anywhere\n";
-        assert_eq!(parse_ufw_rules(output), vec!["[3] 443/tcp DENY IN Anywhere"]);
+        assert_eq!(
+            parse_ufw_rules(output),
+            vec!["[3] 443/tcp DENY IN Anywhere"]
+        );
     }
 
     #[test]
