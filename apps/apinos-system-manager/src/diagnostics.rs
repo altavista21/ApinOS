@@ -286,10 +286,7 @@ fn check_boot_errors() -> Finding {
     }
 }
 
-fn run_command(
-    program: &str,
-    arguments: &[&str],
-) -> std::io::Result<std::process::Output> {
+fn run_command(program: &str, arguments: &[&str]) -> std::io::Result<std::process::Output> {
     Command::new(program).args(arguments).output()
 }
 
@@ -335,7 +332,10 @@ mod tests {
 
     #[test]
     fn preserves_command_error_output() {
-        assert_eq!(command_error(b"permission denied\n", "fallback"), "permission denied");
+        assert_eq!(
+            command_error(b"permission denied\n", "fallback"),
+            "permission denied"
+        );
     }
 
     #[test]
