@@ -307,7 +307,7 @@ fn render_devices(list: &ListBox, summary: &Label, devices: &[PciDevice]) {
     }
 
     for device in devices {
-        append_device(list, device);
+        append_device(list, device, summary);
     }
 
     let note = Label::new(Some(
@@ -320,7 +320,7 @@ fn render_devices(list: &ListBox, summary: &Label, devices: &[PciDevice]) {
     list.append(&note);
 }
 
-fn append_device(list: &ListBox, device: &PciDevice) {
+fn append_device(list: &ListBox, device: &PciDevice, summary: &Label) {
     let card = GtkBox::new(Orientation::Vertical, 6);
     card.add_css_class("panel-card");
     card.set_margin_bottom(6);
@@ -355,7 +355,48 @@ fn append_device(list: &ListBox, device: &PciDevice) {
         append_detail(&card, "Modul kernel", module);
     }
 
+    if let Some((package, reason)) = recommended_package(device) {
+        append_detail(&card, "Paket yang disarankan", reason);
+        let install_row = GtkBox::new(Orientation::Horizontal, 8);
+        let install_status = Label::new(Some(""));
+        install_status.add_css_class("muted-copy");
+        install_status.set_xalign(0.0);
+        install_status.set_hexpand(true);
+        install_status.set_wrap(true);
+        let install = Button::with_label("Instal paket");
+        let package_name = package.to_owned();
+        install.connect_clicked({
+            let status = install_status.clone();
+            let button = install.clone();
+            let devices = list.clone();
+            let summary = summary.clone();
+            move |_| start_package_install(
+                &package_name,
+                &button,
+                &status,
+                &devices,
+                &summary,
+            )
+        });
+        install_row.append(&install_status);
+        install_row.append(&install);
+        card.append(&install_row);
+    }
+
     list.append(&card);
+}
+
+fn recommended_package(device: &PciDevice) -> Option<(&'static str, &'static str)> {
+    match (device.category.as_str(), device.vendor.to_ascii_lowercase().as_str()) {
+        ("Jaringan", "0x8086") => Some(("firmware-iwlwifi", "Intel Wi-Fi: firmware-iwlwifi")),
+        ("Jaringan", "0x10ec") => Some(("firmware-realtek", "Realtek Wi-Fi: firmware-realtek")),
+        ("Jaringan", "0x14e4") => Some(("firmware-brcm80211", "Broadcom Wi-Fi: firmware-brcm80211")),
+        ("Jaringan", "0x168c") | ("Jaringan", "0x17cb") => {
+            Some(("firmware-atheros", "Qualcomm/Atheros Wi-Fi: firmware-atheros"))
+        }
+        ("Grafis", "0x10de") => Some(("nvidia-driver", "NVIDIA Graphics: nvidia-driver")),
+        _ => None,
+    }
 }
 
 fn display_value(value: &str) -> &str {
@@ -399,7 +440,7 @@ fn clear_list(list: &ListBox) {
 
 #[cfg(test)]
 mod tests {
-    use super::{class_category, is_allowed_driver_package};
+    use super::{class_category, is_allowed_driver_package, recommended_package, PciDevice};
 
     #[test]
     fn identifies_common_pci_device_categories() {
@@ -415,6 +456,29 @@ mod tests {
         assert!(is_allowed_driver_package("nvidia-driver"));
         assert!(!is_allowed_driver_package("bash"));
         assert!(!is_allowed_driver_package("--help"));
+    }
+
+    #[test]
+    fn recommends_packages_for_common_wifi_and_nvidia_devices() {
+        let intel_wifi = PciDevice {
+            category: "Jaringan".to_owned(),
+            vendor: "0x8086".to_owned(),
+            ..PciDevice::default()
+        };
+        assert_eq!(
+            recommended_package(&intel_wifi),
+            Some(("firmware-iwlwifi", "Intel Wi-Fi: firmware-iwlwifi"))
+        );
+
+        let nvidia_gpu = PciDevice {
+            category: "Grafis".to_owned(),
+            vendor: "0x10de".to_owned(),
+            ..PciDevice::default()
+        };
+        assert_eq!(
+            recommended_package(&nvidia_gpu),
+            Some(("nvidia-driver", "NVIDIA Graphics: nvidia-driver"))
+        );
     }
 
     #[test]
