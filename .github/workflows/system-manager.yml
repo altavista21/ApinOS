@@ -1,4 +1,5 @@
 name: ApinOS System Manager Checks
+# Validate the combined PolicyKit and Network Manager feature branch.
 
 on:
   push:
