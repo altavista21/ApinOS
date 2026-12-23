@@ -226,7 +226,6 @@ fn parse_desktop_entry(content: &str) -> Option<(String, String, bool)> {
     let mut name = None;
     let mut exec = None;
     let mut hidden = false;
-    let mut no_display = false;
 
     for line in content.lines() {
         let line = line.trim();
@@ -244,13 +243,12 @@ fn parse_desktop_entry(content: &str) -> Option<(String, String, bool)> {
                 "Name" if name.is_none() => name = Some(value.trim().to_owned()),
                 "Exec" if exec.is_none() => exec = Some(value.trim().to_owned()),
                 "Hidden" => hidden = value.trim().eq_ignore_ascii_case("true"),
-                "NoDisplay" => no_display = value.trim().eq_ignore_ascii_case("true"),
                 _ => {}
             }
         }
     }
 
-    if !is_application || no_display {
+    if !is_application {
         return None;
     }
     let name = name.filter(|value| !value.is_empty())?;
@@ -537,7 +535,7 @@ mod tests {
     }
 
     #[test]
-    fn ignores_non_application_and_no_display_entries() {
+    fn ignores_non_application_entries_but_keeps_no_display_applications() {
         assert_eq!(
             parse_desktop_entry("[Desktop Entry]\nType=Link\nName=Site\nURL=https://example.com\n"),
             None
@@ -546,7 +544,7 @@ mod tests {
             parse_desktop_entry(
                 "[Desktop Entry]\nType=Application\nName=Agent\nExec=agent\nNoDisplay=true\n"
             ),
-            None
+            Some(("Agent".to_owned(), "agent".to_owned(), true))
         );
     }
 
