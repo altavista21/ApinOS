@@ -1,8 +1,11 @@
+mod diagnostics;
 mod drivers;
 mod firewall;
 mod hardware;
+mod maintenance;
 mod network;
 mod performance;
+mod security;
 mod services;
 mod startup;
 mod storage;
@@ -160,8 +163,11 @@ fn build_ui(app: &Application) {
             "hardware" => hardware::page(),
             "services" => services::page(),
             "network" => network::page(),
+            "maintenance" => maintenance::page(),
+            "diagnostics" => diagnostics::page(),
             "storage" => storage::page(),
             "startup" => startup::page(),
+            "security" => security::page(),
             "performance" => {
                 let (page, widgets) = performance_page();
                 *performance_widgets.borrow_mut() = Some(widgets);
