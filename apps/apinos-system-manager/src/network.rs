@@ -290,12 +290,13 @@ fn append_wifi_network(parent: &GtkBox, network: &WifiNetwork) {
     let result = Label::new(None);
     result.set_xalign(0.0);
     result.set_wrap(true);
+    let result_label = result.clone();
     connect.connect_clicked(move |button| {
         button.set_sensitive(false);
-        result.set_text("Sedang menyambungkan...");
+        result_label.set_text("Sedang menyambungkan...");
         match connect_wifi(&ssid, &security) {
-            Ok(message) => result.set_text(&message),
-            Err(error) => result.set_text(&error),
+            Ok(message) => result_label.set_text(&message),
+            Err(error) => result_label.set_text(&error),
         }
         button.set_sensitive(true);
     });
