@@ -12,6 +12,7 @@ on:
       - feature/system-manager-wifi-scan
       - feature/system-manager-wifi-connect
       - feature/system-manager-wifi-password
+      - feature/system-manager-storage
     paths:
       - "apps/apinos-system-manager/**"
       - ".github/workflows/system-manager.yml"
