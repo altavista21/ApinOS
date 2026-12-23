@@ -8,6 +8,7 @@ on:
       - feature/system-manager-hardware
       - feature/system-manager-services
       - feature/system-manager-service-logs
+      - feature/apinos-polkit-agent
     paths:
       - "apps/apinos-system-manager/**"
       - ".github/workflows/system-manager.yml"
@@ -15,6 +16,8 @@ on:
       - ".github/workflows/build-iso.yml"
       - ".github/workflows/codeql.yml"
       - ".github/dependabot.yml"
+      - "config/package-lists/**"
+      - "config/includes.chroot/**"
   pull_request:
     branches:
       - main
@@ -53,6 +56,13 @@ jobs:
         run: |
           bash -n scripts/build-iso.sh
           shellcheck scripts/build-iso.sh
+
+      - name: Validate PolicyKit agent image configuration
+        run: |
+          grep -Fxq "lxpolkit" config/package-lists/apinos.list.chroot
+          test -f config/includes.chroot/etc/xdg/autostart/apinos-polkit-agent.desktop
+          grep -Fxq "Exec=/usr/bin/lxpolkit" config/includes.chroot/etc/xdg/autostart/apinos-polkit-agent.desktop
+          grep -Fxq "OnlyShowIn=XFCE;" config/includes.chroot/etc/xdg/autostart/apinos-polkit-agent.desktop
 
       - name: Verify Rust formatting and dependency lockfile
         run: |
