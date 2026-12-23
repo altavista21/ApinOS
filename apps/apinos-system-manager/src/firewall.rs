@@ -145,7 +145,7 @@ pub fn page() -> GtkBox {
 }
 
 fn refresh_view(status: &Label, rules_list: &ListBox) {
-    status.set_text(&match firewall_enabled() {
+    let status_text = match firewall_enabled() {
         Ok(true) => "Aktif · UFW dikonfigurasi untuk berjalan saat boot.",
         Ok(false) => "Nonaktif · firewall belum diaktifkan.",
         Err(error) => {
@@ -154,7 +154,8 @@ fn refresh_view(status: &Label, rules_list: &ListBox) {
             append_message(rules_list, "Aturan tidak dapat dibaca.");
             return;
         }
-    });
+    };
+    status.set_text(status_text);
 
     clear_list(rules_list);
     match read_rules() {
