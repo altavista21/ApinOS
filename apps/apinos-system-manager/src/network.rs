@@ -398,9 +398,8 @@ mod tests {
 
     #[test]
     fn parses_wifi_scan_rows_with_escaped_ssid() {
-        let networks = parse_wifi_networks(
-            r"*:Office\: Guest:AA\:BB\:CC\:DD\:EE\:FF:6:300 Mbit/s:82:WPA2",
-        );
+        let networks =
+            parse_wifi_networks(r"*:Office\: Guest:AA\:BB\:CC\:DD\:EE\:FF:6:300 Mbit/s:82:WPA2");
         assert_eq!(networks.len(), 1);
         assert!(networks[0].in_use);
         assert_eq!(networks[0].ssid, "Office: Guest");
