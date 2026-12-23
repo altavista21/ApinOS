@@ -3,6 +3,7 @@ mod firewall;
 mod hardware;
 mod network;
 mod performance;
+mod security;
 mod services;
 mod startup;
 mod storage;
@@ -162,6 +163,7 @@ fn build_ui(app: &Application) {
             "network" => network::page(),
             "storage" => storage::page(),
             "startup" => startup::page(),
+            "security" => security::page(),
             "performance" => {
                 let (page, widgets) = performance_page();
                 *performance_widgets.borrow_mut() = Some(widgets);
