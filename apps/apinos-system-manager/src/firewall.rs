@@ -192,11 +192,9 @@ fn refresh_view(
             };
             let (sender, receiver) = mpsc::channel();
             std::thread::spawn(move || {
+                let mut stdout = stdout;
                 let mut output = String::new();
-                let result = stdout
-                    .take(1024 * 1024)
-                    .read_to_string(&mut output)
-                    .map(|_| output);
+                let result = stdout.read_to_string(&mut output).map(|_| output);
                 let _ = sender.send(result);
             });
             monitor_ufw_status(
@@ -494,7 +492,7 @@ mod tests {
 
     #[test]
     fn parses_numbered_ipv4_and_ipv6_rules_without_losing_details() {
-        let output = "Status: active\\n\\nTo Action From\\n-- ------ ----\\n[ 1] 22/tcp ALLOW IN Anywhere\\n[ 2] 22/tcp (v6) ALLOW IN Anywhere (v6)\\n";
+        let output = "Status: active\n\nTo Action From\n-- ------ ----\n[ 1] 22/tcp ALLOW IN Anywhere\n[ 2] 22/tcp (v6) ALLOW IN Anywhere (v6)\n";
         assert_eq!(
             parse_ufw_rules(output),
             vec![
@@ -506,7 +504,7 @@ mod tests {
 
     #[test]
     fn ignores_rule_headers_and_malformed_numbered_lines() {
-        let output = "Status: inactive\\nTo Action From\\n-- ------ ----\\n[ x] malformed\\n[ 3] 443/tcp DENY IN Anywhere\\n";
+        let output = "Status: inactive\nTo Action From\n-- ------ ----\n[ x] malformed\n[ 3] 443/tcp DENY IN Anywhere\n";
         assert_eq!(parse_ufw_rules(output), vec!["[3] 443/tcp DENY IN Anywhere"]);
     }
 
