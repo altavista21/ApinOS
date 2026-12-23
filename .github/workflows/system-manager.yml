@@ -17,6 +17,8 @@ on:
       - feature/system-manager-firewall
       - feature/system-manager-startup
       - feature/system-manager-security
+      - feature/system-manager-security
+      - feature/system-manager-maintenance
     paths:
       - "apps/apinos-system-manager/**"
       - "config/package-lists/**"
