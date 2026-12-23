@@ -399,7 +399,7 @@ fn clear_list(list: &ListBox) {
 
 #[cfg(test)]
 mod tests {
-    use super::class_category;
+    use super::{class_category, is_allowed_driver_package};
 
     #[test]
     fn identifies_common_pci_device_categories() {
@@ -407,6 +407,14 @@ mod tests {
         assert_eq!(class_category("0x030000"), "Grafis");
         assert_eq!(class_category("0x040300"), "Multimedia / audio");
         assert_eq!(class_category("0x010802"), "Penyimpanan");
+    }
+
+    #[test]
+    fn only_allows_known_driver_and_firmware_packages() {
+        assert!(is_allowed_driver_package("firmware-iwlwifi"));
+        assert!(is_allowed_driver_package("nvidia-driver"));
+        assert!(!is_allowed_driver_package("bash"));
+        assert!(!is_allowed_driver_package("--help"));
     }
 
     #[test]
