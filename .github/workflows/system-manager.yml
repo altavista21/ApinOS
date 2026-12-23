@@ -29,6 +29,7 @@ on:
   pull_request:
     branches:
       - main
+      - feature/system-manager-startup
     paths:
       - "apps/apinos-system-manager/**"
       - ".github/workflows/system-manager.yml"
