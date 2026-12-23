@@ -183,13 +183,13 @@ fn check_automatic_updates() -> Finding {
         (true, true) => Finding {
             title: "Pembaruan keamanan otomatis",
             state: FindingState::Good,
-            status: "Konfigurasi aktif",
+            status: "Konfigurasi aktif".to_owned(),
             detail: "APT dikonfigurasi menjalankan unattended-upgrades. Pemeriksaan ini tidak memastikan pembaruan terakhir berhasil dipasang.".to_owned(),
         },
         (false, _) => Finding {
             title: "Pembaruan keamanan otomatis",
             state: FindingState::Attention,
-            status: "Belum aktif",
+            status: "Belum aktif".to_owned(),
             detail: "Konfigurasi APT tidak mengaktifkan unattended-upgrades. Periksa konfigurasi pembaruan keamanan.".to_owned(),
         },
         (true, false) => Finding {
