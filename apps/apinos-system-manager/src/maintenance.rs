@@ -161,7 +161,8 @@ fn check_root_filesystem() -> Finding {
                     title: "Ruang filesystem root",
                     state: FindingState::Unavailable,
                     status: "Format keluaran tidak dikenali".to_owned(),
-                    detail: "df tidak menghasilkan data penggunaan filesystem yang dapat dibaca.".to_owned(),
+                    detail: "df tidak menghasilkan data penggunaan filesystem yang dapat dibaca."
+                        .to_owned(),
                 },
             }
         }
@@ -222,12 +223,18 @@ fn check_apt_cache() -> Finding {
     {
         Ok(output) if output.status.success() => {
             let text = String::from_utf8_lossy(&output.stdout);
-            match text.split_whitespace().next().and_then(|value| value.parse::<u64>().ok()) {
+            match text
+                .split_whitespace()
+                .next()
+                .and_then(|value| value.parse::<u64>().ok())
+            {
                 Some(bytes) => Finding {
                     title: "Cache unduhan APT",
                     state: FindingState::Good,
                     status: format!("{} digunakan", format_size(bytes)),
-                    detail: "Ukuran cache ditampilkan sebagai informasi. Tidak ada berkas yang dihapus.".to_owned(),
+                    detail:
+                        "Ukuran cache ditampilkan sebagai informasi. Tidak ada berkas yang dihapus."
+                            .to_owned(),
                 },
                 None => Finding {
                     title: "Cache unduhan APT",
@@ -274,7 +281,10 @@ fn check_journal_size() -> Finding {
             title: "Penggunaan system journal",
             state: FindingState::Unavailable,
             status: "Pemeriksaan gagal".to_owned(),
-            detail: command_error(&output.stderr, "journalctl tidak dapat membaca penggunaan journal."),
+            detail: command_error(
+                &output.stderr,
+                "journalctl tidak dapat membaca penggunaan journal.",
+            ),
         },
         Err(error) => Finding {
             title: "Penggunaan system journal",
@@ -288,7 +298,14 @@ fn check_journal_size() -> Finding {
 fn check_reboot_requirement() -> Finding {
     if PathExists::check("/run/reboot-required") {
         let detail = fs::read_to_string("/run/reboot-required.pkgs")
-            .map(|content| content.lines().map(str::trim).filter(|line| !line.is_empty()).collect::<Vec<_>>().join(", "))
+            .map(|content| {
+                content
+                    .lines()
+                    .map(str::trim)
+                    .filter(|line| !line.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            })
             .unwrap_or_default();
         Finding {
             title: "Kebutuhan restart",
@@ -319,7 +336,10 @@ impl PathExists {
 }
 
 fn parse_root_disk_usage(output: &str) -> Option<(u64, u64, u8)> {
-    let line = output.lines().skip(1).find(|line| !line.trim().is_empty())?;
+    let line = output
+        .lines()
+        .skip(1)
+        .find(|line| !line.trim().is_empty())?;
     let fields: Vec<&str> = line.split_whitespace().collect();
     if fields.len() != 3 {
         return None;
@@ -367,18 +387,22 @@ mod tests {
     #[test]
     fn parses_root_filesystem_usage() {
         assert_eq!(
-            parse_root_disk_usage(
-                "Used Available Use%\n1073741824 3221225472 25%\n"
-            ),
+            parse_root_disk_usage("Used Available Use%\n1073741824 3221225472 25%\n"),
             Some((1_073_741_824, 3_221_225_472, 25))
         );
     }
 
     #[test]
     fn rejects_invalid_root_filesystem_usage() {
-        assert_eq!(parse_root_disk_usage("Used Available Use%\nunknown 10 20%\n"), None);
+        assert_eq!(
+            parse_root_disk_usage("Used Available Use%\nunknown 10 20%\n"),
+            None
+        );
         assert_eq!(parse_root_disk_usage(""), None);
-        assert_eq!(parse_root_disk_usage("Used Available Use%\n10 20 101%\n"), None);
+        assert_eq!(
+            parse_root_disk_usage("Used Available Use%\n10 20 101%\n"),
+            None
+        );
     }
 
     #[test]
