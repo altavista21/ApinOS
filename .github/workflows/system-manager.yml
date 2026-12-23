@@ -9,6 +9,7 @@ on:
       - feature/system-manager-services
       - feature/system-manager-service-logs
       - feature/apinos-polkit-agent
+      - feature/system-manager-network
     paths:
       - "apps/apinos-system-manager/**"
       - ".github/workflows/system-manager.yml"
