@@ -1,3 +1,7 @@
+mod hardware;
+mod network;
+mod performance;
+mod services;
 mod system;
 
 use gtk::prelude::*;
@@ -144,8 +148,19 @@ fn build_ui(app: &Application) {
     section.set_margin_bottom(6);
     nav.append(&section);
 
+    let performance_widgets = Rc::new(RefCell::new(None));
     for (id, title, description) in pages {
-        let page = placeholder_page(title, description);
+        let page = match id {
+            "hardware" => hardware::page(),
+            "services" => services::page(),
+            "network" => network::page(),
+            "performance" => {
+                let (page, widgets) = performance_page();
+                *performance_widgets.borrow_mut() = Some(widgets);
+                page
+            }
+            _ => placeholder_page(title, description),
+        };
         stack.add_named(&page, Some(id));
         add_nav_button(&nav, &stack, id, nav_icon(id), title, false);
     }
@@ -194,6 +209,9 @@ fn build_ui(app: &Application) {
     let disk_label = dashboard.disk_value.clone();
     let cpu_previous = Rc::new(RefCell::new(None));
     let cpu_previous_tick = cpu_previous.clone();
+    let performance_previous = Rc::new(RefCell::new(None));
+    let performance_previous_tick = performance_previous.clone();
+    let performance_widgets_tick = performance_widgets.clone();
 
     gtk::glib::timeout_add_seconds_local(2, move || {
         if let Some(value) = system::cpu_usage(&mut cpu_previous_tick.borrow_mut()) {
@@ -208,8 +226,188 @@ fn build_ui(app: &Application) {
         }
         let current = system::snapshot();
         disk_label.set_text(&current.disk);
+
+        let metrics = performance::snapshot(&mut performance_previous_tick.borrow_mut());
+        if let Some(widgets) = performance_widgets_tick.borrow().as_ref() {
+            if let Some(cpu) = metrics.cpu_usage {
+                widgets.cpu_value.set_text(&format!("{cpu}%"));
+                widgets.cpu_bar.set_fraction(f64::from(cpu) / 100.0);
+                widgets.cpu_bar.set_text(Some(&format!("{cpu}%")));
+            }
+            widgets.memory_value.set_text(&format!(
+                "{} / {}",
+                performance::format_memory(metrics.memory_used),
+                performance::format_memory(metrics.memory_total)
+            ));
+            let memory_percent = percentage(metrics.memory_used, metrics.memory_total);
+            widgets.memory_bar.set_fraction(memory_percent);
+            widgets
+                .memory_bar
+                .set_text(Some(&format!("{:.0}%", memory_percent * 100.0)));
+
+            widgets.swap_value.set_text(&format!(
+                "{} / {}",
+                performance::format_memory(metrics.swap_used),
+                performance::format_memory(metrics.swap_total)
+            ));
+            let swap_percent = percentage(metrics.swap_used, metrics.swap_total);
+            widgets.swap_bar.set_fraction(swap_percent);
+            widgets
+                .swap_bar
+                .set_text(Some(&format!("{:.0}%", swap_percent * 100.0)));
+
+            widgets.load_value.set_text(&metrics.load_average);
+            widgets.disk_value.set_text(&format!(
+                "Baca {}  ·  Tulis {}",
+                performance::format_io(metrics.disk_read_bytes),
+                performance::format_io(metrics.disk_written_bytes)
+            ));
+            widgets
+                .process_value
+                .set_text(&performance::format_processes(&metrics.processes));
+        }
         gtk::glib::ControlFlow::Continue
     });
+}
+
+#[derive(Clone)]
+struct PerformanceWidgets {
+    cpu_value: Label,
+    cpu_bar: gtk::ProgressBar,
+    memory_value: Label,
+    memory_bar: gtk::ProgressBar,
+    swap_value: Label,
+    swap_bar: gtk::ProgressBar,
+    load_value: Label,
+    disk_value: Label,
+    process_value: Label,
+}
+
+fn percentage(value: u64, total: u64) -> f64 {
+    if total == 0 {
+        0.0
+    } else {
+        (value as f64 / total as f64).clamp(0.0, 1.0)
+    }
+}
+
+fn performance_page() -> (GtkBox, PerformanceWidgets) {
+    let page = GtkBox::new(Orientation::Vertical, 18);
+    page.set_margin_start(30);
+    page.set_margin_end(30);
+    page.set_margin_top(8);
+    page.set_margin_bottom(32);
+
+    let heading = GtkBox::new(Orientation::Vertical, 5);
+    let eyebrow = Label::new(Some("PEMANTAUAN LANGSUNG"));
+    eyebrow.add_css_class("eyebrow");
+    eyebrow.set_xalign(0.0);
+    let title = Label::new(Some("Performa Sistem"));
+    title.add_css_class("page-title");
+    title.set_xalign(0.0);
+    let subtitle = Label::new(Some(
+        "Pantau penggunaan sumber daya dan proses yang paling banyak memakai memori.",
+    ));
+    subtitle.add_css_class("page-subtitle");
+    subtitle.set_xalign(0.0);
+    subtitle.set_wrap(true);
+    heading.append(&eyebrow);
+    heading.append(&title);
+    heading.append(&subtitle);
+    page.append(&heading);
+
+    let cpu_value = Label::new(Some("Mengukur..."));
+    let cpu_bar = gtk::ProgressBar::new();
+    cpu_bar.set_show_text(true);
+    let memory_value = Label::new(Some("Membaca..."));
+    let memory_bar = gtk::ProgressBar::new();
+    memory_bar.set_show_text(true);
+    let swap_value = Label::new(Some("Membaca..."));
+    let swap_bar = gtk::ProgressBar::new();
+    swap_bar.set_show_text(true);
+
+    let resource_grid = GtkBox::new(Orientation::Vertical, 12);
+    resource_grid.append(&performance_metric("Prosesor", &cpu_value, &cpu_bar));
+    resource_grid.append(&performance_metric(
+        "Memori fisik",
+        &memory_value,
+        &memory_bar,
+    ));
+    resource_grid.append(&performance_metric("Memori swap", &swap_value, &swap_bar));
+    page.append(&resource_grid);
+
+    let details = GtkBox::new(Orientation::Horizontal, 12);
+    let system_card = GtkBox::new(Orientation::Vertical, 8);
+    system_card.add_css_class("panel-card");
+    system_card.set_hexpand(true);
+    let load_heading = Label::new(Some("Load average (1, 5, 15 menit)"));
+    load_heading.add_css_class("card-heading");
+    load_heading.set_xalign(0.0);
+    let load_value = Label::new(Some("Membaca..."));
+    load_value.add_css_class("detail-value");
+    load_value.set_xalign(0.0);
+    system_card.append(&load_heading);
+    system_card.append(&load_value);
+
+    let disk_card = GtkBox::new(Orientation::Vertical, 8);
+    disk_card.add_css_class("panel-card");
+    disk_card.set_hexpand(true);
+    let disk_heading = Label::new(Some("Aktivitas disk sejak boot"));
+    disk_heading.add_css_class("card-heading");
+    disk_heading.set_xalign(0.0);
+    let disk_value = Label::new(Some("Membaca..."));
+    disk_value.add_css_class("detail-value");
+    disk_value.set_xalign(0.0);
+    disk_value.set_wrap(true);
+    disk_card.append(&disk_heading);
+    disk_card.append(&disk_value);
+    details.append(&system_card);
+    details.append(&disk_card);
+    page.append(&details);
+
+    let process_card = GtkBox::new(Orientation::Vertical, 8);
+    process_card.add_css_class("panel-card");
+    let process_heading = Label::new(Some("Proses dengan penggunaan RAM terbesar"));
+    process_heading.add_css_class("card-heading");
+    process_heading.set_xalign(0.0);
+    let process_value = Label::new(Some("Mengumpulkan data proses..."));
+    process_value.add_css_class("detail-value");
+    process_value.set_xalign(0.0);
+    process_value.set_selectable(true);
+    process_value.set_wrap(false);
+    process_value.set_margin_top(4);
+    process_card.append(&process_heading);
+    process_card.append(&process_value);
+    page.append(&process_card);
+
+    (
+        page,
+        PerformanceWidgets {
+            cpu_value,
+            cpu_bar,
+            memory_value,
+            memory_bar,
+            swap_value,
+            swap_bar,
+            load_value,
+            disk_value,
+            process_value,
+        },
+    )
+}
+
+fn performance_metric(title: &str, value: &Label, progress: &gtk::ProgressBar) -> GtkBox {
+    let card = GtkBox::new(Orientation::Vertical, 7);
+    card.add_css_class("panel-card");
+    let heading = Label::new(Some(title));
+    heading.add_css_class("card-heading");
+    heading.set_xalign(0.0);
+    value.add_css_class("detail-value");
+    value.set_xalign(0.0);
+    card.append(&heading);
+    card.append(value);
+    card.append(progress);
+    card
 }
 
 struct DashboardWidgets {
