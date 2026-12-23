@@ -282,7 +282,80 @@ fn append_wifi_network(parent: &GtkBox, network: &WifiNetwork) {
     append_detail(&card, "Kecepatan", &network.rate);
     append_detail(&card, "Sinyal", &format!("{}%", network.signal));
     append_detail(&card, "Keamanan", &network.security);
+    let connect = Button::with_label("Sambungkan");
+    connect.set_halign(gtk::Align::Start);
+    connect.set_sensitive(!network.in_use && network.ssid != "(SSID tersembunyi)");
+    let ssid = network.ssid.clone();
+    let security = network.security.clone();
+    let result = Label::new(None);
+    result.set_xalign(0.0);
+    result.set_wrap(true);
+    connect.connect_clicked(move |button| {
+        button.set_sensitive(false);
+        result.set_text("Sedang menyambungkan...");
+        match connect_wifi(&ssid, &security) {
+            Ok(message) => result.set_text(&message),
+            Err(error) => result.set_text(&error),
+        }
+        button.set_sensitive(true);
+    });
+    card.append(&connect);
+    card.append(&result);
     parent.append(&card);
+}
+
+fn connect_wifi(ssid: &str, security: &str) -> Result<String, String> {
+    if !connectable_ssid(ssid) {
+        return Err("Nama jaringan Wi-Fi tidak valid.".to_owned());
+    }
+
+    if security == "Terbuka" {
+        let output = Command::new("/usr/bin/nmcli")
+            .args(["--wait", "30", "device", "wifi", "connect", ssid])
+            .output()
+            .map_err(|_| "NetworkManager CLI (nmcli) tidak ditemukan.".to_owned())?;
+        if output.status.success() {
+            return Ok(format!("Berhasil tersambung ke {ssid}."));
+        }
+        let detail = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        return Err(if detail.is_empty() {
+            "Gagal menyambungkan ke jaringan Wi-Fi terbuka.".to_owned()
+        } else {
+            detail
+        });
+    }
+
+    let profile = Command::new("/usr/bin/nmcli")
+        .args(["--get-values", "connection.type", "connection", "show", "id", ssid])
+        .output()
+        .map_err(|_| "NetworkManager CLI (nmcli) tidak ditemukan.".to_owned())?;
+    if !profile.status.success()
+        || String::from_utf8_lossy(&profile.stdout).trim() != "802-11-wireless"
+    {
+        return Err(
+            "Jaringan ini dilindungi kata sandi dan belum memiliki profil tersimpan. Sambungan aman untuk jaringan baru akan ditambahkan pada tahap berikutnya."
+                .to_owned(),
+        );
+    }
+
+    let output = Command::new("/usr/bin/nmcli")
+        .args(["--wait", "30", "connection", "up", "id", ssid])
+        .output()
+        .map_err(|_| "NetworkManager CLI (nmcli) tidak ditemukan.".to_owned())?;
+    if output.status.success() {
+        Ok(format!("Berhasil tersambung ke profil Wi-Fi {ssid}."))
+    } else {
+        let detail = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        Err(if detail.is_empty() {
+            "Gagal mengaktifkan profil Wi-Fi tersimpan.".to_owned()
+        } else {
+            detail
+        })
+    }
+}
+
+fn connectable_ssid(ssid: &str) -> bool {
+    !ssid.is_empty() && ssid != "(SSID tersembunyi)" && ssid.len() <= 32
 }
 
 fn valid_interface_name(name: &str) -> bool {
@@ -406,6 +479,14 @@ mod tests {
         assert_eq!(networks[0].bssid, "AA:BB:CC:DD:EE:FF");
         assert_eq!(networks[0].signal, "82");
         assert_eq!(networks[0].security, "WPA2");
+    }
+
+    #[test]
+    fn rejects_invalid_wifi_ssids() {
+        assert!(connectable_ssid("Home WiFi"));
+        assert!(!connectable_ssid(""));
+        assert!(!connectable_ssid("(SSID tersembunyi)"));
+        assert!(!connectable_ssid(&"x".repeat(33)));
     }
 
     #[test]
