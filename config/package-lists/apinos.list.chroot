@@ -14,6 +14,7 @@ network-manager
 network-manager-gnome
 sudo
 live-config-systemd
+lxpolkit
 
 # GTK4 runtime for ApinOS System Manager
 libgtk-4-1
