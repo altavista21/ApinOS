@@ -501,7 +501,7 @@ fn create_password_memfd(password: &str) -> Result<File, String> {
     }
     // SAFETY: memfd_create returned a new, owned file descriptor.
     let mut file = unsafe { File::from_raw_fd(fd) };
-    write!(file, "802-11-wireless-security.psk:{password}\n")
+    writeln!(file, "802-11-wireless-security.psk:{password}")
         .map_err(|_| "Gagal menyiapkan kredensial Wi-Fi sementara.".to_owned())?;
     file.seek(SeekFrom::Start(0))
         .map_err(|_| "Gagal membaca kredensial Wi-Fi sementara.".to_owned())?;
