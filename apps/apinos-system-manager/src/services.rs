@@ -5,7 +5,8 @@ use gtk::{
 };
 use gtk4 as gtk;
 use std::cell::RefCell;
-use std::process::Command;
+use std::collections::HashSet;
+use std::process::{Child, Command, Stdio};
 use std::rc::Rc;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -15,6 +16,14 @@ struct ServiceUnit {
     active: String,
     sub: String,
     description: String,
+}
+
+struct ServiceActionContext {
+    summary: Label,
+    list: ListBox,
+    units: Rc<RefCell<Vec<ServiceUnit>>>,
+    pending: Rc<RefCell<HashSet<String>>>,
+    query: String,
 }
 
 pub fn page() -> GtkBox {
@@ -31,7 +40,7 @@ pub fn page() -> GtkBox {
     heading.add_css_class("page-title");
     heading.set_xalign(0.0);
     let intro = Label::new(Some(
-        "Daftar layanan systemd pada komputer ini. Tahap ini hanya membaca status layanan, tanpa mengubah layanan yang sedang berjalan.",
+        "Daftar layanan systemd. Anda dapat memulai, menghentikan, atau memulai ulang layanan dengan autentikasi administrator.",
     ));
     intro.add_css_class("page-subtitle");
     intro.set_xalign(0.0);
@@ -66,20 +75,23 @@ pub fn page() -> GtkBox {
     page.append(&scroll);
 
     let units = Rc::new(RefCell::new(Vec::<ServiceUnit>::new()));
-    refresh_services(&list, &summary, &units, "");
+    let pending_actions = Rc::new(RefCell::new(HashSet::<String>::new()));
+    refresh_services(&list, &summary, &units, &pending_actions, "");
     refresh.connect_clicked({
         let list = list.clone();
         let summary = summary.clone();
         let units = units.clone();
+        let pending = pending_actions.clone();
         let search = search.clone();
-        move |_| refresh_services(&list, &summary, &units, search.text().as_str())
+        move |_| refresh_services(&list, &summary, &units, &pending, search.text().as_str())
     });
     search.connect_search_changed({
         let list = list.clone();
         let summary = summary.clone();
         let units = units.clone();
+        let pending = pending_actions.clone();
         let search = search.clone();
-        move |_| render_services(&list, &summary, &units.borrow(), search.text().as_str())
+        move |_| render_services(&list, &summary, &units, &pending, search.text().as_str())
     });
 
     page
@@ -89,12 +101,13 @@ fn refresh_services(
     list: &ListBox,
     summary: &Label,
     units: &Rc<RefCell<Vec<ServiceUnit>>>,
+    pending: &Rc<RefCell<HashSet<String>>>,
     query: &str,
 ) {
     match read_services() {
         Ok(found) => {
             *units.borrow_mut() = found;
-            render_services(list, summary, &units.borrow(), query);
+            render_services(list, summary, units, pending, query);
         }
         Err(error) => {
             units.borrow_mut().clear();
@@ -105,8 +118,18 @@ fn refresh_services(
     }
 }
 
-fn render_services(list: &ListBox, summary: &Label, units: &[ServiceUnit], query: &str) {
+fn render_services(
+    list: &ListBox,
+    summary: &Label,
+    units: &Rc<RefCell<Vec<ServiceUnit>>>,
+    pending: &Rc<RefCell<HashSet<String>>>,
+    query: &str,
+) {
     clear_list(list);
+    let units_ref = units.clone();
+    let pending_ref = pending.clone();
+    let units_snapshot = units.borrow().clone();
+    let units = units_snapshot.as_slice();
     let query = query.trim().to_lowercase();
     let filtered: Vec<&ServiceUnit> = units
         .iter()
@@ -176,8 +199,197 @@ fn render_services(list: &ListBox, summary: &Label, units: &[ServiceUnit], query
         logs_button.connect_clicked(move |_| show_service_logs(&service_name));
         row.append(&logs_button);
 
+        let actions = GtkBox::new(Orientation::Horizontal, 6);
+        let start = Button::with_label("Mulai");
+        let stop = Button::with_label("Hentikan");
+        let restart = Button::with_label("Mulai ulang");
+        let action_pending = pending_ref.borrow().contains(&unit.name);
+        start.set_sensitive(unit.active != "active" && !action_pending);
+        stop.set_sensitive(unit.active == "active" && !action_pending);
+        restart.set_sensitive(!action_pending);
+        let action_buttons = vec![start.downgrade(), stop.downgrade(), restart.downgrade()];
+        let service_name = unit.name.clone();
+        start.connect_clicked({
+            let summary = summary.clone();
+            let list = list.clone();
+            let units = units_ref.clone();
+            let pending = pending_ref.clone();
+            let buttons = action_buttons.clone();
+            let query = query.to_owned();
+            move |_| {
+                run_service_action(
+                    "start",
+                    &service_name,
+                    &buttons,
+                    ServiceActionContext {
+                        summary: summary.clone(),
+                        list: list.clone(),
+                        units: units.clone(),
+                        pending: pending.clone(),
+                        query: query.clone(),
+                    },
+                );
+            }
+        });
+        let service_name = unit.name.clone();
+        stop.connect_clicked({
+            let summary = summary.clone();
+            let list = list.clone();
+            let units = units_ref.clone();
+            let pending = pending_ref.clone();
+            let buttons = action_buttons.clone();
+            let query = query.to_owned();
+            move |_| {
+                run_service_action(
+                    "stop",
+                    &service_name,
+                    &buttons,
+                    ServiceActionContext {
+                        summary: summary.clone(),
+                        list: list.clone(),
+                        units: units.clone(),
+                        pending: pending.clone(),
+                        query: query.clone(),
+                    },
+                );
+            }
+        });
+        let service_name = unit.name.clone();
+        restart.connect_clicked({
+            let summary = summary.clone();
+            let list = list.clone();
+            let units = units_ref.clone();
+            let pending = pending_ref.clone();
+            let buttons = action_buttons.clone();
+            let query = query.to_owned();
+            move |_| {
+                run_service_action(
+                    "restart",
+                    &service_name,
+                    &buttons,
+                    ServiceActionContext {
+                        summary: summary.clone(),
+                        list: list.clone(),
+                        units: units.clone(),
+                        pending: pending.clone(),
+                        query: query.clone(),
+                    },
+                );
+            }
+        });
+        actions.append(&start);
+        actions.append(&stop);
+        actions.append(&restart);
+        row.append(&actions);
+
         list.append(&row);
     }
+}
+
+fn run_service_action(
+    action: &str,
+    name: &str,
+    buttons: &[gtk::glib::WeakRef<Button>],
+    context: ServiceActionContext,
+) {
+    let ServiceActionContext {
+        summary,
+        list,
+        units,
+        pending,
+        query,
+    } = context;
+    if !matches!(action, "start" | "stop" | "restart") || !is_valid_service_name(name) {
+        summary.set_text("Aksi atau nama layanan tidak valid.");
+        return;
+    }
+
+    if !pending.borrow_mut().insert(name.to_owned()) {
+        summary.set_text("Operasi untuk layanan ini masih berjalan.");
+        return;
+    }
+    for button in buttons {
+        if let Some(button) = button.upgrade() {
+            button.set_sensitive(false);
+        }
+    }
+    summary.set_text(&format!("Meminta autentikasi untuk {action} {name}..."));
+    match Command::new("/usr/bin/pkexec")
+        .args(["/usr/bin/systemctl", action, "--", name])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        Ok(child) => monitor_service_action(
+            child,
+            action.to_owned(),
+            name.to_owned(),
+            ServiceActionContext {
+                summary: summary.clone(),
+                list: list.clone(),
+                units: units.clone(),
+                pending: pending.clone(),
+                query,
+            },
+        ),
+        Err(error) => {
+            pending.borrow_mut().remove(name);
+            refresh_services(&list, &summary, &units, &pending, &query);
+            summary.set_text(&format!("Tidak dapat memulai PolicyKit: {error}"));
+        }
+    }
+}
+
+fn monitor_service_action(
+    child: Child,
+    action: String,
+    name: String,
+    context: ServiceActionContext,
+) {
+    let ServiceActionContext {
+        summary,
+        list,
+        units,
+        pending,
+        query,
+    } = context;
+    let child = Rc::new(RefCell::new(Some(child)));
+    gtk::glib::timeout_add_seconds_local(1, move || {
+        let wait_result = {
+            let mut child_ref = child.borrow_mut();
+            let Some(process) = child_ref.as_mut() else {
+                pending.borrow_mut().remove(&name);
+                summary.set_text("Proses pengelolaan layanan tidak tersedia.");
+                refresh_services(&list, &summary, &units, &pending, &query);
+                return gtk::glib::ControlFlow::Break;
+            };
+            process.try_wait()
+        };
+        match wait_result {
+            Ok(Some(exit_status)) => {
+                child.borrow_mut().take();
+                pending.borrow_mut().remove(&name);
+                refresh_services(&list, &summary, &units, &pending, &query);
+                if exit_status.success() {
+                    summary.set_text(&format!("Perintah {action} untuk {name} berhasil."));
+                } else {
+                    summary.set_text(&format!(
+                        "Perintah {action} untuk {name} gagal atau autentikasi dibatalkan."
+                    ));
+                }
+                gtk::glib::ControlFlow::Break
+            }
+            Ok(None) => gtk::glib::ControlFlow::Continue,
+            Err(error) => {
+                child.borrow_mut().take();
+                pending.borrow_mut().remove(&name);
+                refresh_services(&list, &summary, &units, &pending, &query);
+                summary.set_text(&format!("Tidak dapat memeriksa proses systemd: {error}"));
+                gtk::glib::ControlFlow::Break
+            }
+        }
+    });
 }
 
 fn is_valid_service_name(name: &str) -> bool {

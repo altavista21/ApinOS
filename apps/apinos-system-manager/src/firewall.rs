@@ -1,8 +1,11 @@
 use gtk::prelude::*;
 use gtk::{Box as GtkBox, Button, Entry, Label, ListBox, Orientation, ScrolledWindow};
 use gtk4 as gtk;
-use std::fs;
-use std::process::{Command, Stdio};
+use std::cell::Cell;
+use std::io::Read;
+use std::process::{Child, Command, Stdio};
+use std::rc::Rc;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 pub fn page() -> GtkBox {
     let page = GtkBox::new(Orientation::Vertical, 14);
@@ -91,21 +94,33 @@ pub fn page() -> GtkBox {
         .build();
     page.append(&scroll);
 
-    refresh_view(&status, &rules_list);
+    let busy = Rc::new(Cell::new(false));
+    let controls = vec![
+        refresh.downgrade(),
+        enable.downgrade(),
+        disable.downgrade(),
+        allow.downgrade(),
+        deny.downgrade(),
+    ];
+    status.set_text("Tekan Segarkan untuk memeriksa status dan aturan UFW. Autentikasi administrator diperlukan.");
+    append_message(&rules_list, "Status belum diperiksa.");
 
     refresh.connect_clicked({
         let status = status.clone();
         let rules_list = rules_list.clone();
-        move |_| refresh_view(&status, &rules_list)
+        let busy = busy.clone();
+        let controls = controls.clone();
+        move |_| refresh_view(&status, &rules_list, &busy, &controls)
     });
 
     enable.connect_clicked({
         let status = status.clone();
         let rules_list = rules_list.clone();
         let result = result.clone();
+        let busy = busy.clone();
+        let controls = controls.clone();
         move |_| {
-            run_ufw_action(&["enable"], &result);
-            refresh_view(&status, &rules_list);
+            run_ufw_action(&["enable"], &result, &status, &rules_list, &busy, &controls);
         }
     });
 
@@ -113,9 +128,17 @@ pub fn page() -> GtkBox {
         let status = status.clone();
         let rules_list = rules_list.clone();
         let result = result.clone();
+        let busy = busy.clone();
+        let controls = controls.clone();
         move |_| {
-            run_ufw_action(&["disable"], &result);
-            refresh_view(&status, &rules_list);
+            run_ufw_action(
+                &["disable"],
+                &result,
+                &status,
+                &rules_list,
+                &busy,
+                &controls,
+            );
         }
     });
 
@@ -124,9 +147,18 @@ pub fn page() -> GtkBox {
         let status = status.clone();
         let rules_list = rules_list.clone();
         let result = result.clone();
+        let busy = busy.clone();
+        let controls = controls.clone();
         move |_| {
-            apply_port_rule(&port_entry, "allow", &result);
-            refresh_view(&status, &rules_list);
+            apply_port_rule(
+                &port_entry,
+                "allow",
+                &result,
+                &status,
+                &rules_list,
+                &busy,
+                &controls,
+            );
         }
     });
 
@@ -135,87 +167,216 @@ pub fn page() -> GtkBox {
         let status = status.clone();
         let rules_list = rules_list.clone();
         let result = result.clone();
+        let busy = busy.clone();
+        let controls = controls.clone();
         move |_| {
-            apply_port_rule(&port_entry, "deny", &result);
-            refresh_view(&status, &rules_list);
+            apply_port_rule(
+                &port_entry,
+                "deny",
+                &result,
+                &status,
+                &rules_list,
+                &busy,
+                &controls,
+            );
         }
     });
 
     page
 }
 
-fn refresh_view(status: &Label, rules_list: &ListBox) {
-    let status_text = match firewall_enabled() {
-        Ok(true) => "Aktif · UFW dikonfigurasi untuk berjalan saat boot.",
-        Ok(false) => "Nonaktif · firewall belum diaktifkan.",
-        Err(error) => {
-            status.set_text(&error);
-            clear_list(rules_list);
-            append_message(rules_list, "Aturan tidak dapat dibaca.");
-            return;
-        }
-    };
-    status.set_text(status_text);
+fn refresh_view(
+    status: &Label,
+    rules_list: &ListBox,
+    busy: &Rc<Cell<bool>>,
+    controls: &[gtk::glib::WeakRef<Button>],
+) {
+    if busy.replace(true) {
+        status.set_text("Operasi firewall lain masih berjalan. Tunggu hingga selesai.");
+        return;
+    }
+    set_controls_sensitive(controls, false);
+    status.set_text("Meminta autentikasi untuk membaca status dan aturan firewall...");
 
-    clear_list(rules_list);
-    match read_rules() {
-        Ok(rules) if rules.is_empty() => {
-            append_message(rules_list, "Belum ditemukan aturan UFW tersimpan.");
+    let mut command = Command::new("/usr/bin/pkexec");
+    command
+        .args(["/usr/sbin/ufw", "status", "numbered"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+
+    match command.spawn() {
+        Ok(mut child) => {
+            let Some(stdout) = child.stdout.take() else {
+                busy.set(false);
+                set_controls_sensitive(controls, true);
+                status.set_text("Tidak dapat membuka keluaran perintah UFW.");
+                return;
+            };
+            let (sender, receiver) = mpsc::channel();
+            std::thread::spawn(move || {
+                let mut stdout = stdout;
+                let mut output = String::new();
+                let result = stdout.read_to_string(&mut output).map(|_| output);
+                let _ = sender.send(result);
+            });
+            monitor_ufw_status(
+                child,
+                receiver,
+                status.clone(),
+                rules_list.clone(),
+                busy.clone(),
+                controls.to_vec(),
+            );
         }
-        Ok(rules) => {
-            for rule in rules {
-                append_message(rules_list, &rule);
+        Err(error) => {
+            busy.set(false);
+            set_controls_sensitive(controls, true);
+            status.set_text(&format!("Tidak dapat memulai pemeriksaan UFW: {error}"));
+        }
+    }
+}
+
+fn monitor_ufw_status(
+    child: Child,
+    receiver: Receiver<Result<String, std::io::Error>>,
+    status: Label,
+    rules_list: ListBox,
+    busy: Rc<Cell<bool>>,
+    controls: Vec<gtk::glib::WeakRef<Button>>,
+) {
+    let child = Rc::new(std::cell::RefCell::new(Some(child)));
+    let mut exit_status = None;
+    gtk::glib::timeout_add_seconds_local(1, move || {
+        if exit_status.is_none() {
+            let wait_result = {
+                let mut child_ref = child.borrow_mut();
+                let Some(process) = child_ref.as_mut() else {
+                    busy.set(false);
+                    set_controls_sensitive(&controls, true);
+                    status.set_text("Proses pemeriksaan UFW tidak tersedia.");
+                    return gtk::glib::ControlFlow::Break;
+                };
+                process.try_wait()
+            };
+            match wait_result {
+                Ok(Some(result)) => {
+                    exit_status = Some(result);
+                    child.borrow_mut().take();
+                }
+                Ok(None) => return gtk::glib::ControlFlow::Continue,
+                Err(error) => {
+                    child.borrow_mut().take();
+                    busy.set(false);
+                    set_controls_sensitive(&controls, true);
+                    status.set_text(&format!("Tidak dapat memeriksa proses UFW: {error}"));
+                    return gtk::glib::ControlFlow::Break;
+                }
             }
         }
-        Err(error) => append_message(rules_list, &error),
-    }
+
+        match receiver.try_recv() {
+            Ok(Ok(output)) => {
+                busy.set(false);
+                set_controls_sensitive(&controls, true);
+                if exit_status.is_some_and(|result| result.success()) {
+                    match parse_firewall_status(&output) {
+                        Some(true) => {
+                            status.set_text("Aktif · status firewall UFW terdeteksi aktif.")
+                        }
+                        Some(false) => status.set_text("Nonaktif · firewall UFW tidak aktif."),
+                        None => status.set_text(
+                            "Keluaran UFW tidak memuat status aktif atau nonaktif yang dikenali.",
+                        ),
+                    }
+                    clear_list(&rules_list);
+                    let rules = parse_ufw_rules(&output);
+                    if rules.is_empty() {
+                        append_message(&rules_list, "Tidak ada aturan UFW yang ditampilkan.");
+                    } else {
+                        for rule in rules {
+                            append_message(&rules_list, &rule);
+                        }
+                    }
+                } else {
+                    status.set_text("Pemeriksaan UFW gagal atau autentikasi dibatalkan.");
+                    clear_list(&rules_list);
+                    append_message(&rules_list, "Aturan firewall tidak dapat dibaca.");
+                }
+                gtk::glib::ControlFlow::Break
+            }
+            Ok(Err(error)) => {
+                busy.set(false);
+                set_controls_sensitive(&controls, true);
+                status.set_text(&format!("Gagal membaca keluaran UFW: {error}"));
+                gtk::glib::ControlFlow::Break
+            }
+            Err(TryRecvError::Empty) => gtk::glib::ControlFlow::Continue,
+            Err(TryRecvError::Disconnected) => {
+                busy.set(false);
+                set_controls_sensitive(&controls, true);
+                status.set_text("Kanal keluaran pemeriksaan UFW terputus.");
+                gtk::glib::ControlFlow::Break
+            }
+        }
+    });
 }
 
-fn firewall_enabled() -> Result<bool, String> {
-    let config = fs::read_to_string("/etc/ufw/ufw.conf")
-        .map_err(|error| format!("Tidak dapat membaca konfigurasi UFW: {error}"))?;
-    for line in config.lines() {
-        if let Some(value) = line.trim().strip_prefix("ENABLED=") {
-            return Ok(value.trim().eq_ignore_ascii_case("yes"));
+fn parse_firewall_status(output: &str) -> Option<bool> {
+    output.lines().find_map(|line| {
+        let value = line.trim().strip_prefix("Status:")?.trim();
+        if value.eq_ignore_ascii_case("active") {
+            Some(true)
+        } else if value.eq_ignore_ascii_case("inactive") {
+            Some(false)
+        } else {
+            None
+        }
+    })
+}
+
+fn parse_ufw_rules(output: &str) -> Vec<String> {
+    output
+        .lines()
+        .filter_map(|line| {
+            let (number, rule) = line.trim().strip_prefix('[')?.split_once(']')?;
+            let number = number.trim();
+            let rule = rule.trim();
+            if number.is_empty()
+                || !number.bytes().all(|byte| byte.is_ascii_digit())
+                || rule.is_empty()
+            {
+                return None;
+            }
+            Some(format!("[{number}] {rule}"))
+        })
+        .collect()
+}
+
+fn set_controls_sensitive(controls: &[gtk::glib::WeakRef<Button>], sensitive: bool) {
+    for control in controls {
+        if let Some(control) = control.upgrade() {
+            control.set_sensitive(sensitive);
         }
     }
-    Ok(false)
 }
 
-fn read_rules() -> Result<Vec<String>, String> {
-    let path = "/etc/ufw/user.rules";
-    let content = match fs::read_to_string(path) {
-        Ok(content) => content,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(format!("Tidak dapat membaca aturan UFW: {error}")),
-    };
-
-    let mut rules = Vec::new();
-    for line in content.lines() {
-        let Some(tuple) = line.trim().strip_prefix("### tuple ### ") else {
-            continue;
-        };
-        let fields: Vec<&str> = tuple.split_whitespace().collect();
-        if fields.len() >= 4 {
-            rules.push(format!(
-                "{} · {} · port {}",
-                fields[0].to_uppercase(),
-                fields[1].to_uppercase(),
-                fields[2]
-            ));
-        }
-    }
-    Ok(rules)
-}
-
-fn apply_port_rule(entry: &Entry, action: &str, result: &Label) {
+fn apply_port_rule(
+    entry: &Entry,
+    action: &str,
+    result: &Label,
+    status: &Label,
+    rules_list: &ListBox,
+    busy: &Rc<Cell<bool>>,
+    controls: &[gtk::glib::WeakRef<Button>],
+) {
     let port = entry.text().trim().to_owned();
     if !valid_port_spec(&port) {
         result
             .set_text("Format port tidak valid. Gunakan 1-65535, opsional dengan /tcp atau /udp.");
         return;
     }
-    run_ufw_action(&[action, &port], result);
+    run_ufw_action(&[action, &port], result, status, rules_list, busy, controls);
 }
 
 fn valid_port_spec(value: &str) -> bool {
@@ -240,35 +401,95 @@ fn valid_port_spec(value: &str) -> bool {
     }
 }
 
-fn run_ufw_action(arguments: &[&str], result: &Label) {
+fn run_ufw_action(
+    arguments: &[&str],
+    result: &Label,
+    status: &Label,
+    rules_list: &ListBox,
+    busy: &Rc<Cell<bool>>,
+    controls: &[gtk::glib::WeakRef<Button>],
+) {
+    if busy.replace(true) {
+        result.set_text("Operasi firewall lain masih berjalan. Tunggu hingga selesai.");
+        return;
+    }
+    set_controls_sensitive(controls, false);
     let mut command = Command::new("/usr/bin/pkexec");
     command.arg("/usr/sbin/ufw");
     if arguments.first() == Some(&"enable") {
         command.arg("--force");
     }
-    let output = command.args(arguments).stdin(Stdio::null()).output();
 
-    match output {
-        Ok(output) if output.status.success() => {
-            let message = String::from_utf8_lossy(&output.stdout);
-            let message = message.trim();
-            if message.is_empty() {
-                result.set_text("Perintah firewall berhasil dijalankan.");
-            } else {
-                result.set_text(message);
-            }
+    match command
+        .args(arguments)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        Ok(child) => {
+            result
+                .set_text("Perintah firewall berjalan. Menunggu autentikasi atau hasil operasi...");
+            monitor_ufw_action(
+                child,
+                result.clone(),
+                status.clone(),
+                rules_list.clone(),
+                busy.clone(),
+                controls.to_vec(),
+            );
         }
-        Ok(output) => {
-            let message = String::from_utf8_lossy(&output.stderr);
-            let message = message.trim();
-            if message.is_empty() {
-                result.set_text("Perintah gagal atau autentikasi dibatalkan.");
-            } else {
-                result.set_text(message);
-            }
+        Err(error) => {
+            busy.set(false);
+            set_controls_sensitive(controls, true);
+            result.set_text(&format!("Tidak dapat memulai PolicyKit: {error}"));
         }
-        Err(error) => result.set_text(&format!("Tidak dapat menjalankan PolicyKit: {error}")),
     }
+}
+
+fn monitor_ufw_action(
+    child: Child,
+    result: Label,
+    status: Label,
+    rules_list: ListBox,
+    busy: Rc<Cell<bool>>,
+    controls: Vec<gtk::glib::WeakRef<Button>>,
+) {
+    let child = Rc::new(std::cell::RefCell::new(Some(child)));
+    gtk::glib::timeout_add_seconds_local(1, move || {
+        let wait_result = {
+            let mut child_ref = child.borrow_mut();
+            let Some(process) = child_ref.as_mut() else {
+                busy.set(false);
+                set_controls_sensitive(&controls, true);
+                result.set_text("Proses firewall tidak tersedia.");
+                return gtk::glib::ControlFlow::Break;
+            };
+            process.try_wait()
+        };
+        match wait_result {
+            Ok(Some(exit_status)) => {
+                child.borrow_mut().take();
+                busy.set(false);
+                set_controls_sensitive(&controls, true);
+                if exit_status.success() {
+                    result.set_text("Perintah firewall berhasil dijalankan.");
+                    refresh_view(&status, &rules_list, &busy, &controls);
+                } else {
+                    result.set_text("Perintah firewall gagal atau autentikasi dibatalkan.");
+                }
+                gtk::glib::ControlFlow::Break
+            }
+            Ok(None) => gtk::glib::ControlFlow::Continue,
+            Err(error) => {
+                child.borrow_mut().take();
+                busy.set(false);
+                set_controls_sensitive(&controls, true);
+                result.set_text(&format!("Tidak dapat memeriksa proses firewall: {error}"));
+                gtk::glib::ControlFlow::Break
+            }
+        }
+    });
 }
 
 fn clear_list(list: &ListBox) {
@@ -289,7 +510,36 @@ fn append_message(list: &ListBox, message: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::valid_port_spec;
+    use super::{parse_firewall_status, parse_ufw_rules, valid_port_spec};
+
+    #[test]
+    fn parses_live_firewall_status_only_from_ufw_output() {
+        assert_eq!(parse_firewall_status("Status: active\n"), Some(true));
+        assert_eq!(parse_firewall_status("Status: inactive\n"), Some(false));
+        assert_eq!(parse_firewall_status("Status: unknown\n"), None);
+        assert_eq!(parse_firewall_status(""), None);
+    }
+
+    #[test]
+    fn parses_numbered_ipv4_and_ipv6_rules_without_losing_details() {
+        let output = "Status: active\n\nTo Action From\n-- ------ ----\n[ 1] 22/tcp ALLOW IN Anywhere\n[ 2] 22/tcp (v6) ALLOW IN Anywhere (v6)\n";
+        assert_eq!(
+            parse_ufw_rules(output),
+            vec![
+                "[1] 22/tcp ALLOW IN Anywhere",
+                "[2] 22/tcp (v6) ALLOW IN Anywhere (v6)"
+            ]
+        );
+    }
+
+    #[test]
+    fn ignores_rule_headers_and_malformed_numbered_lines() {
+        let output = "Status: inactive\nTo Action From\n-- ------ ----\n[ x] malformed\n[ 3] 443/tcp DENY IN Anywhere\n";
+        assert_eq!(
+            parse_ufw_rules(output),
+            vec!["[3] 443/tcp DENY IN Anywhere"]
+        );
+    }
 
     #[test]
     fn accepts_valid_port_and_protocol_values() {

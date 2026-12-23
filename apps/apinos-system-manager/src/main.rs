@@ -1,3 +1,4 @@
+mod diagnostics;
 mod drivers;
 mod firewall;
 mod hardware;
@@ -163,6 +164,7 @@ fn build_ui(app: &Application) {
             "services" => services::page(),
             "network" => network::page(),
             "maintenance" => maintenance::page(),
+            "diagnostics" => diagnostics::page(),
             "storage" => storage::page(),
             "startup" => startup::page(),
             "security" => security::page(),
