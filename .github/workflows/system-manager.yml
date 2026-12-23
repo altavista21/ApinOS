@@ -17,7 +17,6 @@ on:
       - feature/system-manager-firewall
       - feature/system-manager-startup
       - feature/system-manager-security
-      - feature/system-manager-security
       - feature/system-manager-maintenance
     paths:
       - "apps/apinos-system-manager/**"
@@ -32,6 +31,7 @@ on:
     branches:
       - main
       - feature/system-manager-startup
+      - feature/system-manager-security
     paths:
       - "apps/apinos-system-manager/**"
       - ".github/workflows/system-manager.yml"
