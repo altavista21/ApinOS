@@ -17,6 +17,13 @@ struct ServiceUnit {
     description: String,
 }
 
+struct ServiceActionContext {
+    summary: Label,
+    list: ListBox,
+    units: Rc<RefCell<Vec<ServiceUnit>>>,
+    query: String,
+}
+
 pub fn page() -> GtkBox {
     let page = GtkBox::new(Orientation::Vertical, 14);
     page.set_margin_start(30);
@@ -281,10 +288,12 @@ fn run_service_action(
             action.to_owned(),
             name.to_owned(),
             button.clone(),
-            summary.clone(),
-            list.clone(),
-            units.clone(),
-            query.to_owned(),
+            ServiceActionContext {
+                summary: summary.clone(),
+                list: list.clone(),
+                units: units.clone(),
+                query: query.to_owned(),
+            },
         ),
         Err(error) => {
             summary.set_text(&format!("Tidak dapat memulai PolicyKit: {error}"));
@@ -298,11 +307,14 @@ fn monitor_service_action(
     action: String,
     name: String,
     button: Button,
-    summary: Label,
-    list: ListBox,
-    units: Rc<RefCell<Vec<ServiceUnit>>>,
-    query: String,
+    context: ServiceActionContext,
 ) {
+    let ServiceActionContext {
+        summary,
+        list,
+        units,
+        query,
+    } = context;
     let child = Rc::new(RefCell::new(Some(child)));
     gtk::glib::timeout_add_seconds_local(1, move || {
         let mut child_ref = child.borrow_mut();
