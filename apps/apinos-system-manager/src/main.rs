@@ -1,8 +1,8 @@
+mod diagnostics;
 mod drivers;
 mod firewall;
 mod hardware;
 mod maintenance;
-mod diagnostics;
 mod network;
 mod performance;
 mod security;
