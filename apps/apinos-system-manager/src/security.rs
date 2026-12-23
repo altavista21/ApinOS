@@ -171,7 +171,7 @@ fn check_automatic_updates() -> Finding {
             return Finding {
                 title: "Pembaruan keamanan otomatis",
                 state: FindingState::Attention,
-                status: "Konfigurasi tidak ditemukan",
+                status: "Konfigurasi tidak ditemukan".to_owned(),
                 detail: format!("Tidak dapat membaca konfigurasi pembaruan otomatis: {error}"),
             };
         }
@@ -195,7 +195,7 @@ fn check_automatic_updates() -> Finding {
         (true, false) => Finding {
             title: "Pembaruan keamanan otomatis",
             state: FindingState::Attention,
-            status: "Program tidak ditemukan",
+            status: "Program tidak ditemukan".to_owned(),
             detail: "Konfigurasi mengaktifkan unattended-upgrades, tetapi program unattended-upgrade tidak ditemukan.".to_owned(),
         },
     }
@@ -218,7 +218,7 @@ fn check_failed_services() -> Finding {
                 Finding {
                     title: "Layanan sistem gagal",
                     state: FindingState::Good,
-                    status: "Tidak ada layanan gagal terdeteksi",
+                    status: "Tidak ada layanan gagal terdeteksi".to_owned(),
                     detail: "Systemd tidak melaporkan layanan berstatus failed.".to_owned(),
                 }
             } else {
