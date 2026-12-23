@@ -221,11 +221,13 @@ fn render_services(
                     "start",
                     &service_name,
                     &buttons,
-                    &summary,
-                    &list,
-                    &units,
-                    &pending,
-                    &query,
+                    ServiceActionContext {
+                        summary: summary.clone(),
+                        list: list.clone(),
+                        units: units.clone(),
+                        pending: pending.clone(),
+                        query: query.clone(),
+                    },
                 );
             }
         });
@@ -242,11 +244,13 @@ fn render_services(
                     "stop",
                     &service_name,
                     &buttons,
-                    &summary,
-                    &list,
-                    &units,
-                    &pending,
-                    &query,
+                    ServiceActionContext {
+                        summary: summary.clone(),
+                        list: list.clone(),
+                        units: units.clone(),
+                        pending: pending.clone(),
+                        query: query.clone(),
+                    },
                 );
             }
         });
@@ -263,11 +267,13 @@ fn render_services(
                     "restart",
                     &service_name,
                     &buttons,
-                    &summary,
-                    &list,
-                    &units,
-                    &pending,
-                    &query,
+                    ServiceActionContext {
+                        summary: summary.clone(),
+                        list: list.clone(),
+                        units: units.clone(),
+                        pending: pending.clone(),
+                        query: query.clone(),
+                    },
                 );
             }
         });
@@ -284,12 +290,15 @@ fn run_service_action(
     action: &str,
     name: &str,
     buttons: &[gtk::glib::WeakRef<Button>],
-    summary: &Label,
-    list: &ListBox,
-    units: &Rc<RefCell<Vec<ServiceUnit>>>,
-    pending: &Rc<RefCell<HashSet<String>>>,
-    query: &str,
+    context: ServiceActionContext,
 ) {
+    let ServiceActionContext {
+        summary,
+        list,
+        units,
+        pending,
+        query,
+    } = context;
     if !matches!(action, "start" | "stop" | "restart") || !is_valid_service_name(name) {
         summary.set_text("Aksi atau nama layanan tidak valid.");
         return;
@@ -321,12 +330,12 @@ fn run_service_action(
                 list: list.clone(),
                 units: units.clone(),
                 pending: pending.clone(),
-                query: query.to_owned(),
+                query,
             },
         ),
         Err(error) => {
             pending.borrow_mut().remove(name);
-            refresh_services(list, summary, units, pending, query);
+            refresh_services(list, &summary, &units, &pending, &query);
             summary.set_text(&format!("Tidak dapat memulai PolicyKit: {error}"));
         }
     }
