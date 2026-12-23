@@ -11,6 +11,7 @@ struct PciDevice {
     vendor: String,
     device: String,
     category: String,
+    class_code: String,
     driver: Option<String>,
     module: Option<String>,
 }
@@ -239,6 +240,7 @@ fn read_pci_devices() -> Result<Vec<PciDevice>, String> {
             vendor,
             device,
             category: class_category(&class).to_owned(),
+            class_code: class.clone(),
             driver,
             module,
         });
@@ -374,10 +376,12 @@ fn append_device(list: &ListBox, device: &PciDevice, summary: &Label) {
 }
 
 fn recommended_package(device: &PciDevice) -> Option<(&'static str, &'static str)> {
-    match (
-        device.category.as_str(),
-        device.vendor.to_ascii_lowercase().as_str(),
-    ) {
+    let vendor = device.vendor.to_ascii_lowercase();
+    let is_wireless_controller = device.class_code.starts_with("0x0280");
+    if device.category == "Jaringan" && !is_wireless_controller {
+        return None;
+    }
+    match (device.category.as_str(), vendor.as_str()) {
         ("Jaringan", "0x8086") => Some(("firmware-iwlwifi", "Intel Wi-Fi: firmware-iwlwifi")),
         ("Jaringan", "0x10ec") => Some(("firmware-realtek", "Realtek Wi-Fi: firmware-realtek")),
         ("Jaringan", "0x14e4") => {
@@ -455,6 +459,7 @@ mod tests {
     fn recommends_packages_for_common_wifi_and_nvidia_devices() {
         let intel_wifi = PciDevice {
             category: "Jaringan".to_owned(),
+            class_code: "0x028000".to_owned(),
             vendor: "0x8086".to_owned(),
             ..PciDevice::default()
         };
@@ -462,6 +467,14 @@ mod tests {
             recommended_package(&intel_wifi),
             Some(("firmware-iwlwifi", "Intel Wi-Fi: firmware-iwlwifi"))
         );
+
+        let intel_ethernet = PciDevice {
+            category: "Jaringan".to_owned(),
+            class_code: "0x020000".to_owned(),
+            vendor: "0x8086".to_owned(),
+            ..PciDevice::default()
+        };
+        assert_eq!(recommended_package(&intel_ethernet), None);
 
         let nvidia_gpu = PciDevice {
             category: "Grafis".to_owned(),
