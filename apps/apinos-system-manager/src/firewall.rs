@@ -210,7 +210,8 @@ fn read_rules() -> Result<Vec<String>, String> {
 fn apply_port_rule(entry: &Entry, action: &str, result: &Label) {
     let port = entry.text().trim().to_owned();
     if !valid_port_spec(&port) {
-        result.set_text("Format port tidak valid. Gunakan 1-65535, opsional dengan /tcp atau /udp.");
+        result
+            .set_text("Format port tidak valid. Gunakan 1-65535, opsional dengan /tcp atau /udp.");
         return;
     }
     run_ufw_action(&[action, &port], result);
@@ -229,7 +230,9 @@ fn valid_port_spec(value: &str) -> bool {
     }
     match parts.next() {
         None => true,
-        Some(protocol) if protocol.eq_ignore_ascii_case("tcp") || protocol.eq_ignore_ascii_case("udp") => {
+        Some(protocol)
+            if protocol.eq_ignore_ascii_case("tcp") || protocol.eq_ignore_ascii_case("udp") =>
+        {
             parts.next().is_none()
         }
         _ => false,
@@ -242,10 +245,7 @@ fn run_ufw_action(arguments: &[&str], result: &Label) {
     if arguments.first() == Some(&"enable") {
         command.arg("--force");
     }
-    let output = command
-        .args(arguments)
-        .stdin(Stdio::null())
-        .output();
+    let output = command.args(arguments).stdin(Stdio::null()).output();
 
     match output {
         Ok(output) if output.status.success() => {
