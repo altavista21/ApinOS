@@ -120,20 +120,24 @@ pub fn page() -> GtkBox {
     }
     page.append(&install_buttons);
 
-    refresh_devices(&list, &summary);
+    refresh_devices(&list, &summary, &install_busy);
     refresh.connect_clicked({
         let list = list.clone();
         let summary = summary.clone();
-        move |_| refresh_devices(&list, &summary)
+        move |_| refresh_devices(&list, &summary, &install_busy)
     });
 
     page
 }
 
-fn refresh_devices(list: &ListBox, summary: &Label) {
+fn refresh_devices(
+    list: &ListBox,
+    summary: &Label,
+    install_busy: &std::rc::Rc<std::cell::Cell<bool>>,
+) {
     clear_list(list);
     match read_pci_devices() {
-        Ok(devices) => render_devices(list, summary, &devices),
+        Ok(devices) => render_devices(list, summary, &devices, install_busy),
         Err(error) => {
             summary.set_text(&error);
             summary.add_css_class("status-pending");
@@ -222,7 +226,7 @@ fn monitor_install(
                     status.set_text(&format!(
                         "Paket {package} berhasil dipasang. Segarkan daftar perangkat untuk memeriksa hasilnya."
                     ));
-                    refresh_devices(&devices, &summary);
+                    refresh_devices(&devices, &summary, &busy);
                 } else {
                     status.set_text(&format!(
                         "Pemasangan {package} gagal atau dibatalkan. Periksa autentikasi dan koneksi repositori."
@@ -302,7 +306,12 @@ fn class_category(value: &str) -> &'static str {
     }
 }
 
-fn render_devices(list: &ListBox, summary: &Label, devices: &[PciDevice]) {
+fn render_devices(
+    list: &ListBox,
+    summary: &Label,
+    devices: &[PciDevice],
+    install_busy: &std::rc::Rc<std::cell::Cell<bool>>,
+) {
     let bound = devices
         .iter()
         .filter(|device| device.driver.is_some())
@@ -322,7 +331,7 @@ fn render_devices(list: &ListBox, summary: &Label, devices: &[PciDevice]) {
     }
 
     for device in devices {
-        append_device(list, device, summary);
+        append_device(list, device, summary, install_busy);
     }
 
     let note = Label::new(Some(
@@ -335,7 +344,12 @@ fn render_devices(list: &ListBox, summary: &Label, devices: &[PciDevice]) {
     list.append(&note);
 }
 
-fn append_device(list: &ListBox, device: &PciDevice, summary: &Label) {
+fn append_device(
+    list: &ListBox,
+    device: &PciDevice,
+    summary: &Label,
+    install_busy: &std::rc::Rc<std::cell::Cell<bool>>,
+) {
     let card = GtkBox::new(Orientation::Vertical, 6);
     card.add_css_class("panel-card");
     card.set_margin_bottom(6);
@@ -385,7 +399,17 @@ fn append_device(list: &ListBox, device: &PciDevice, summary: &Label) {
             let button = install.clone();
             let devices = list.clone();
             let summary = summary.clone();
-            move |_| start_package_install(&package_name, &button, &status, &devices, &summary)
+            let busy = install_busy.clone();
+            move |_| {
+                start_package_install(
+                    &package_name,
+                    &button,
+                    &status,
+                    &devices,
+                    &summary,
+                    busy.clone(),
+                )
+            }
         });
         install_row.append(&install_status);
         install_row.append(&install);
