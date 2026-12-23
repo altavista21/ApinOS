@@ -1,7 +1,5 @@
 use gtk::prelude::*;
-use gtk::{
-    Box as GtkBox, Button, Label, ListBox, Orientation, ScrolledWindow,
-};
+use gtk::{Box as GtkBox, Button, Label, ListBox, Orientation, ScrolledWindow};
 use gtk4 as gtk;
 use std::collections::HashMap;
 use std::process::Command;
@@ -119,7 +117,9 @@ fn render_storage(list: &ListBox, summary: &Label, snapshot: &StorageSnapshot) {
         .devices
         .iter()
         .filter(|device| device.kind == "disk")
-        .fold(0_u64, |total, device| total.saturating_add(device.size_bytes));
+        .fold(0_u64, |total, device| {
+            total.saturating_add(device.size_bytes)
+        });
 
     summary.set_text(&format!(
         "{disks} disk · {partitions} partisi · Kapasitas disk total {}",
@@ -142,7 +142,10 @@ fn render_storage(list: &ListBox, summary: &Label, snapshot: &StorageSnapshot) {
     if let Some(error) = &snapshot.filesystem_error {
         append_message(list, error);
     } else if snapshot.filesystems.is_empty() {
-        append_message(list, "Tidak ada filesystem terpasang yang dapat ditampilkan.");
+        append_message(
+            list,
+            "Tidak ada filesystem terpasang yang dapat ditampilkan.",
+        );
     } else {
         for filesystem in &snapshot.filesystems {
             append_filesystem(list, filesystem);
@@ -242,13 +245,16 @@ fn parse_lsblk_pairs(line: &str) -> Option<HashMap<String, String>> {
         }
 
         let key_start = index;
-        while index < bytes.len() && (bytes[index].is_ascii_alphanumeric() || bytes[index] == b'_') {
+        while index < bytes.len() && (bytes[index].is_ascii_alphanumeric() || bytes[index] == b'_')
+        {
             index += 1;
         }
         if key_start == index || bytes.get(index) != Some(&b'=') {
             return None;
         }
-        let key = std::str::from_utf8(&bytes[key_start..index]).ok()?.to_owned();
+        let key = std::str::from_utf8(&bytes[key_start..index])
+            .ok()?
+            .to_owned();
         index += 1;
         if bytes.get(index) != Some(&b'"') {
             return None;
@@ -318,11 +324,7 @@ fn hex_value(byte: u8) -> Option<u8> {
 
 fn read_mounted_filesystems() -> Result<Vec<MountedFilesystem>, String> {
     let output = Command::new("/usr/bin/df")
-        .args([
-            "-P",
-            "-B1",
-            "--output=source,size,used,avail,pcent,target",
-        ])
+        .args(["-P", "-B1", "--output=source,size,used,avail,pcent,target"])
         .output()
         .map_err(|error| format!("Tidak dapat menjalankan df: {error}"))?;
 
@@ -417,13 +419,13 @@ fn append_filesystem(list: &ListBox, filesystem: &MountedFilesystem) {
     heading.set_xalign(0.0);
     card.append(&heading);
     append_detail(&card, "Sumber", &filesystem.source);
-    append_detail(&card, "Total kapasitas", &format_size(filesystem.size_bytes));
-    append_detail(&card, "Terpakai", &format_size(filesystem.used_bytes));
     append_detail(
         &card,
-        "Tersedia",
-        &format_size(filesystem.available_bytes),
+        "Total kapasitas",
+        &format_size(filesystem.size_bytes),
     );
+    append_detail(&card, "Terpakai", &format_size(filesystem.used_bytes));
+    append_detail(&card, "Tersedia", &format_size(filesystem.available_bytes));
     append_detail(&card, "Penggunaan", &filesystem.usage);
     list.append(&card);
 }
@@ -502,15 +504,16 @@ mod tests {
 
     #[test]
     fn ignores_unneeded_block_device_types() {
-        assert!(parse_block_device(
-            r#"NAME="loop0" PATH="/dev/loop0" TYPE="loop" SIZE="1024""#
-        )
-        .is_none());
+        assert!(
+            parse_block_device(r#"NAME="loop0" PATH="/dev/loop0" TYPE="loop" SIZE="1024""#)
+                .is_none()
+        );
     }
 
     #[test]
     fn parses_mounted_filesystem_rows() {
-        let output = "Filesystem 1B-blocks Used Available Use% Mounted on\n/dev/sda1 1000 400 600 40% /\n";
+        let output =
+            "Filesystem 1B-blocks Used Available Use% Mounted on\n/dev/sda1 1000 400 600 40% /\n";
         let fields: Vec<&str> = output.lines().nth(1).unwrap().split_whitespace().collect();
         assert_eq!(fields.len(), 6);
         assert_eq!(fields[0], "/dev/sda1");
