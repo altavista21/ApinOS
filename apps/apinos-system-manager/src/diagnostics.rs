@@ -146,7 +146,7 @@ fn check_failed_services() -> Finding {
                     title: "Layanan systemd gagal",
                     state: FindingState::Attention,
                     status: format!("{} layanan perlu diperiksa", failed_units.len()),
-                    detail: failed_units.join("\\n"),
+                    detail: failed_units.join("\n"),
                 }
             }
         }
