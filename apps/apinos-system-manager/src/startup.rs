@@ -537,7 +537,9 @@ mod tests {
     #[test]
     fn ignores_non_application_entries_but_keeps_no_display_applications() {
         assert_eq!(
-            parse_desktop_entry("[Desktop Entry]\nType=Link\nName=Site\nURL=https://example.com\n"),
+            parse_desktop_entry(
+                "[Desktop Entry]\nType=Link\nName=Site\nURL=https://example.com\n"
+            ),
             None
         );
         assert_eq!(
