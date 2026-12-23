@@ -1,5 +1,6 @@
 mod hardware;
 mod performance;
+mod network;
 mod services;
 mod system;
 
@@ -152,6 +153,7 @@ fn build_ui(app: &Application) {
         let page = match id {
             "hardware" => hardware::page(),
             "services" => services::page(),
+            "network" => network::page(),
             "performance" => {
                 let (page, widgets) = performance_page();
                 *performance_widgets.borrow_mut() = Some(widgets);
