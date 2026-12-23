@@ -103,7 +103,16 @@ pub fn page() -> GtkBox {
             let devices = list.clone();
             let summary = summary.clone();
             let busy = install_busy.clone();
-            move |_| start_package_install(&package_name, &button, &status, &devices, &summary, busy.clone())
+            move |_| {
+                start_package_install(
+                    &package_name,
+                    &button,
+                    &status,
+                    &devices,
+                    &summary,
+                    busy.clone(),
+                )
+            }
         });
         row.append(&description);
         row.append(&install);
