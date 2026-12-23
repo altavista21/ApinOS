@@ -5,7 +5,7 @@ use gtk::{
 };
 use gtk4 as gtk;
 use std::cell::RefCell;
-use std::process::Command;
+use std::process::{Child, Command, Stdio};
 use std::rc::Rc;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,7 +31,7 @@ pub fn page() -> GtkBox {
     heading.add_css_class("page-title");
     heading.set_xalign(0.0);
     let intro = Label::new(Some(
-        "Daftar layanan systemd pada komputer ini. Tahap ini hanya membaca status layanan, tanpa mengubah layanan yang sedang berjalan.",
+        "Daftar layanan systemd. Anda dapat memulai, menghentikan, atau memulai ulang layanan dengan autentikasi administrator.",
     ));
     intro.add_css_class("page-subtitle");
     intro.set_xalign(0.0);
@@ -79,7 +79,7 @@ pub fn page() -> GtkBox {
         let summary = summary.clone();
         let units = units.clone();
         let search = search.clone();
-        move |_| render_services(&list, &summary, &units.borrow(), search.text().as_str())
+        move |_| render_services(&list, &summary, &units, search.text().as_str())
     });
 
     page
@@ -105,8 +105,15 @@ fn refresh_services(
     }
 }
 
-fn render_services(list: &ListBox, summary: &Label, units: &[ServiceUnit], query: &str) {
+fn render_services(
+    list: &ListBox,
+    summary: &Label,
+    units: &Rc<RefCell<Vec<ServiceUnit>>>,
+    query: &str,
+) {
     clear_list(list);
+    let units_snapshot = units.borrow().clone();
+    let units = units_snapshot.as_slice();
     let query = query.trim().to_lowercase();
     let filtered: Vec<&ServiceUnit> = units
         .iter()
@@ -176,8 +183,130 @@ fn render_services(list: &ListBox, summary: &Label, units: &[ServiceUnit], query
         logs_button.connect_clicked(move |_| show_service_logs(&service_name));
         row.append(&logs_button);
 
+        let actions = GtkBox::new(Orientation::Horizontal, 6);
+        let start = Button::with_label("Mulai");
+        let stop = Button::with_label("Hentikan");
+        let restart = Button::with_label("Mulai ulang");
+        start.set_sensitive(unit.active != "active");
+        stop.set_sensitive(unit.active == "active");
+        let service_name = unit.name.clone();
+        start.connect_clicked({
+            let summary = summary.clone();
+            let list = list.clone();
+            let units = units.clone();
+            let query = query.to_owned();
+            move |button| {
+                run_service_action("start", &service_name, button, &summary, &list, &units, &query);
+            }
+        });
+        let service_name = unit.name.clone();
+        stop.connect_clicked({
+            let summary = summary.clone();
+            let list = list.clone();
+            let units = units.clone();
+            let query = query.to_owned();
+            move |button| {
+                run_service_action("stop", &service_name, button, &summary, &list, &units, &query);
+            }
+        });
+        let service_name = unit.name.clone();
+        restart.connect_clicked({
+            let summary = summary.clone();
+            let list = list.clone();
+            let units = units.clone();
+            let query = query.to_owned();
+            move |button| {
+                run_service_action("restart", &service_name, button, &summary, &list, &units, &query);
+            }
+        });
+        actions.append(&start);
+        actions.append(&stop);
+        actions.append(&restart);
+        row.append(&actions);
+
         list.append(&row);
     }
+}
+
+fn run_service_action(
+    action: &str,
+    name: &str,
+    button: &Button,
+    summary: &Label,
+    list: &ListBox,
+    units: &Rc<RefCell<Vec<ServiceUnit>>>,
+    query: &str,
+) {
+    if !matches!(action, "start" | "stop" | "restart") || !is_valid_service_name(name) {
+        summary.set_text("Aksi atau nama layanan tidak valid.");
+        return;
+    }
+
+    button.set_sensitive(false);
+    summary.set_text(&format!("Meminta autentikasi untuk {action} {name}..."));
+    match Command::new("/usr/bin/pkexec")
+        .args(["/usr/bin/systemctl", action, "--", name])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        Ok(child) => monitor_service_action(
+            child,
+            action.to_owned(),
+            name.to_owned(),
+            button.clone(),
+            summary.clone(),
+            list.clone(),
+            units.clone(),
+            query.to_owned(),
+        ),
+        Err(error) => {
+            summary.set_text(&format!("Tidak dapat memulai PolicyKit: {error}"));
+            button.set_sensitive(true);
+        }
+    }
+}
+
+fn monitor_service_action(
+    child: Child,
+    action: String,
+    name: String,
+    button: Button,
+    summary: Label,
+    list: ListBox,
+    units: Rc<RefCell<Vec<ServiceUnit>>>,
+    query: String,
+) {
+    let child = Rc::new(RefCell::new(Some(child)));
+    gtk::glib::timeout_add_seconds_local(1, move || {
+        let mut child_ref = child.borrow_mut();
+        let Some(process) = child_ref.as_mut() else {
+            return gtk::glib::ControlFlow::Break;
+        };
+        match process.try_wait() {
+            Ok(Some(exit_status)) => {
+                child_ref.take();
+                button.set_sensitive(true);
+                if exit_status.success() {
+                    summary.set_text(&format!("Perintah {action} untuk {name} berhasil."));
+                    refresh_services(&list, &summary, &units, &query);
+                } else {
+                    summary.set_text(&format!(
+                        "Perintah {action} untuk {name} gagal atau autentikasi dibatalkan."
+                    ));
+                }
+                gtk::glib::ControlFlow::Break
+            }
+            Ok(None) => gtk::glib::ControlFlow::Continue,
+            Err(error) => {
+                summary.set_text(&format!("Tidak dapat memeriksa proses systemd: {error}"));
+                button.set_sensitive(true);
+                child_ref.take();
+                gtk::glib::ControlFlow::Break
+            }
+        }
+    });
 }
 
 fn is_valid_service_name(name: &str) -> bool {
