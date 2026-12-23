@@ -401,7 +401,10 @@ fn add_user_entry(directory: &Path, name: &str, exec: &str) -> Result<(), String
         );
     }
     if !valid_exec(exec) {
-        return Err("Perintah wajib diisi, maksimal 512 karakter, satu baris, tanpa karakter kontrol.".to_owned());
+        return Err(
+            "Perintah wajib diisi, maksimal 512 karakter, satu baris, tanpa karakter kontrol."
+                .to_owned(),
+        );
     }
 
     fs::create_dir_all(directory)
@@ -537,9 +540,7 @@ mod tests {
     #[test]
     fn ignores_non_application_entries_but_keeps_no_display_applications() {
         assert_eq!(
-            parse_desktop_entry(
-                "[Desktop Entry]\nType=Link\nName=Site\nURL=https://example.com\n"
-            ),
+            parse_desktop_entry("[Desktop Entry]\nType=Link\nName=Site\nURL=https://example.com\n"),
             None
         );
         assert_eq!(
