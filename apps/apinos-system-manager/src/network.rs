@@ -102,8 +102,7 @@ fn snapshot() -> Result<NetworkSnapshot, String> {
         "--terse",
         "--fields",
         "CONNECTIVITY",
-        "networking",
-        "connectivity",
+        "general",
     ])
     .map(|value| first_line(&value).unwrap_or("Tidak diketahui").to_owned())
     .unwrap_or_else(|_| "Tidak diketahui".to_owned());
