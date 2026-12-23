@@ -80,10 +80,7 @@ fn refresh_network_view(summary: &GtkBox, devices: &GtkBox) {
             append_detail(summary, "Perangkat jaringan", &count.to_string());
 
             if data.devices.is_empty() {
-                append_message(
-                    devices,
-                    "Belum ada perangkat jaringan yang terdeteksi.",
-                );
+                append_message(devices, "Belum ada perangkat jaringan yang terdeteksi.");
             } else {
                 for device in data.devices {
                     append_device(devices, &device);
@@ -98,14 +95,9 @@ fn snapshot() -> Result<NetworkSnapshot, String> {
     let state = run_nmcli(&["--terse", "--fields", "STATE", "general"])
         .map(|value| first_line(&value).unwrap_or("Tidak diketahui").to_owned())
         .unwrap_or_else(|_| "Tidak tersedia".to_owned());
-    let connectivity = run_nmcli(&[
-        "--terse",
-        "--fields",
-        "CONNECTIVITY",
-        "general",
-    ])
-    .map(|value| first_line(&value).unwrap_or("Tidak diketahui").to_owned())
-    .unwrap_or_else(|_| "Tidak diketahui".to_owned());
+    let connectivity = run_nmcli(&["--terse", "--fields", "CONNECTIVITY", "general"])
+        .map(|value| first_line(&value).unwrap_or("Tidak diketahui").to_owned())
+        .unwrap_or_else(|_| "Tidak diketahui".to_owned());
 
     let output = run_nmcli(&[
         "--terse",
