@@ -232,31 +232,37 @@ fn scan_wifi() -> Result<Vec<WifiNetwork>, String> {
         "--rescan",
         "yes",
     ])?;
-    let mut networks = Vec::new();
-    for line in output.lines().filter(|line| !line.trim().is_empty()) {
-        let fields = split_nmcli_fields(line);
-        if fields.len() != 7 {
-            continue;
-        }
-        networks.push(WifiNetwork {
-            in_use: fields[0] == "*",
-            ssid: if fields[1].is_empty() {
-                "(SSID tersembunyi)".to_owned()
-            } else {
-                fields[1].clone()
-            },
-            bssid: fields[2].clone(),
-            channel: fields[3].clone(),
-            rate: fields[4].clone(),
-            signal: fields[5].clone(),
-            security: if fields[6].is_empty() {
-                "Terbuka".to_owned()
-            } else {
-                fields[6].clone()
-            },
-        });
-    }
-    Ok(networks)
+    Ok(parse_wifi_networks(&output))
+}
+
+fn parse_wifi_networks(output: &str) -> Vec<WifiNetwork> {
+    output
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .filter_map(|line| {
+            let fields = split_nmcli_fields(line);
+            if fields.len() != 7 {
+                return None;
+            }
+            Some(WifiNetwork {
+                in_use: fields[0] == "*",
+                ssid: if fields[1].is_empty() {
+                    "(SSID tersembunyi)".to_owned()
+                } else {
+                    fields[1].clone()
+                },
+                bssid: fields[2].clone(),
+                channel: fields[3].clone(),
+                rate: fields[4].clone(),
+                signal: fields[5].clone(),
+                security: if fields[6].is_empty() {
+                    "Terbuka".to_owned()
+                } else {
+                    fields[6].clone()
+                },
+            })
+        })
+        .collect()
 }
 
 fn append_wifi_network(parent: &GtkBox, network: &WifiNetwork) {
@@ -392,11 +398,15 @@ mod tests {
 
     #[test]
     fn parses_wifi_scan_rows_with_escaped_ssid() {
-        let fields = split_nmcli_fields(r"*:Office\\: Guest:AA\\:BB\\:CC\\:DD\\:EE\\:FF:6:300 Mbit/s:82:WPA2");
-        assert_eq!(fields.len(), 7);
-        assert_eq!(fields[1], "Office: Guest");
-        assert_eq!(fields[2], "AA:BB:CC:DD:EE:FF");
-        assert_eq!(fields[5], "82");
+        let networks = parse_wifi_networks(
+            r"*:Office\: Guest:AA\:BB\:CC\:DD\:EE\:FF:6:300 Mbit/s:82:WPA2",
+        );
+        assert_eq!(networks.len(), 1);
+        assert!(networks[0].in_use);
+        assert_eq!(networks[0].ssid, "Office: Guest");
+        assert_eq!(networks[0].bssid, "AA:BB:CC:DD:EE:FF");
+        assert_eq!(networks[0].signal, "82");
+        assert_eq!(networks[0].security, "WPA2");
     }
 
     #[test]
