@@ -101,13 +101,7 @@ pub fn page() -> GtkBox {
             let button = install.clone();
             let devices = list.clone();
             let summary = summary.clone();
-            move |_| start_package_install(
-                &package_name,
-                &button,
-                &status,
-                &devices,
-                &summary,
-            )
+            move |_| start_package_install(&package_name, &button, &status, &devices, &summary)
         });
         row.append(&description);
         row.append(&install);
@@ -136,7 +130,6 @@ fn refresh_devices(list: &ListBox, summary: &Label) {
         }
     }
 }
-
 
 fn start_package_install(
     package: &str,
@@ -387,13 +380,19 @@ fn append_device(list: &ListBox, device: &PciDevice, summary: &Label) {
 }
 
 fn recommended_package(device: &PciDevice) -> Option<(&'static str, &'static str)> {
-    match (device.category.as_str(), device.vendor.to_ascii_lowercase().as_str()) {
+    match (
+        device.category.as_str(),
+        device.vendor.to_ascii_lowercase().as_str(),
+    ) {
         ("Jaringan", "0x8086") => Some(("firmware-iwlwifi", "Intel Wi-Fi: firmware-iwlwifi")),
         ("Jaringan", "0x10ec") => Some(("firmware-realtek", "Realtek Wi-Fi: firmware-realtek")),
-        ("Jaringan", "0x14e4") => Some(("firmware-brcm80211", "Broadcom Wi-Fi: firmware-brcm80211")),
-        ("Jaringan", "0x168c") | ("Jaringan", "0x17cb") => {
-            Some(("firmware-atheros", "Qualcomm/Atheros Wi-Fi: firmware-atheros"))
+        ("Jaringan", "0x14e4") => {
+            Some(("firmware-brcm80211", "Broadcom Wi-Fi: firmware-brcm80211"))
         }
+        ("Jaringan", "0x168c") | ("Jaringan", "0x17cb") => Some((
+            "firmware-atheros",
+            "Qualcomm/Atheros Wi-Fi: firmware-atheros",
+        )),
         ("Grafis", "0x10de") => Some(("nvidia-driver", "NVIDIA Graphics: nvidia-driver")),
         _ => None,
     }
