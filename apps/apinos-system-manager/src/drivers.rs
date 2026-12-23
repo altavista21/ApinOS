@@ -88,6 +88,7 @@ pub fn page() -> GtkBox {
         ("Driver grafis NVIDIA", "nvidia-driver"),
     ];
     let install_buttons = GtkBox::new(Orientation::Vertical, 6);
+    let install_busy = std::rc::Rc::new(std::cell::Cell::new(false));
     for (label, package) in packages {
         let row = GtkBox::new(Orientation::Horizontal, 8);
         let description = Label::new(Some(&format!("{label} · {package}")));
@@ -101,7 +102,8 @@ pub fn page() -> GtkBox {
             let button = install.clone();
             let devices = list.clone();
             let summary = summary.clone();
-            move |_| start_package_install(&package_name, &button, &status, &devices, &summary)
+            let busy = install_busy.clone();
+            move |_| start_package_install(&package_name, &button, &status, &devices, &summary, busy.clone())
         });
         row.append(&description);
         row.append(&install);
@@ -137,9 +139,15 @@ fn start_package_install(
     status: &Label,
     devices: &ListBox,
     summary: &Label,
+    busy: std::rc::Rc<std::cell::Cell<bool>>,
 ) {
     if !is_allowed_driver_package(package) {
         status.set_text("Paket tidak termasuk daftar driver yang diizinkan.");
+        return;
+    }
+
+    if busy.replace(true) {
+        status.set_text("Pemasangan paket lain sedang berjalan. Tunggu hingga selesai.");
         return;
     }
 
@@ -159,8 +167,10 @@ fn start_package_install(
             status.clone(),
             devices.clone(),
             summary.clone(),
+            busy,
         ),
         Err(error) => {
+            busy.set(false);
             status.set_text(&format!("Gagal memulai pemasangan: {error}"));
             button.set_sensitive(true);
         }
@@ -186,6 +196,7 @@ fn monitor_install(
     status: Label,
     devices: ListBox,
     summary: Label,
+    busy: std::rc::Rc<std::cell::Cell<bool>>,
 ) {
     let child = std::rc::Rc::new(std::cell::RefCell::new(Some(child)));
     gtk::glib::timeout_add_seconds_local(1, move || {
@@ -196,6 +207,7 @@ fn monitor_install(
         match process.try_wait() {
             Ok(Some(exit_status)) => {
                 child_ref.take();
+                busy.set(false);
                 button.set_sensitive(true);
                 if exit_status.success() {
                     status.set_text(&format!(
@@ -213,6 +225,7 @@ fn monitor_install(
             Err(error) => {
                 status.set_text(&format!("Tidak dapat memeriksa proses pemasangan: {error}"));
                 button.set_sensitive(true);
+                busy.set(false);
                 child_ref.take();
                 gtk::glib::ControlFlow::Break
             }
