@@ -344,9 +344,9 @@ mod tests {
 
     #[test]
     fn parses_live_firewall_status_only_from_ufw_output() {
-        assert_eq!(parse_firewall_status("Status: active\\n"), Some(true));
-        assert_eq!(parse_firewall_status("Status: inactive\\n"), Some(false));
-        assert_eq!(parse_firewall_status("Status: unknown\\n"), None);
+        assert_eq!(parse_firewall_status("Status: active\n"), Some(true));
+        assert_eq!(parse_firewall_status("Status: inactive\n"), Some(false));
+        assert_eq!(parse_firewall_status("Status: unknown\n"), None);
         assert_eq!(parse_firewall_status(""), None);
     }
 
