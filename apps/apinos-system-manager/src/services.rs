@@ -204,9 +204,18 @@ fn render_services(
         let stop = Button::with_label("Hentikan");
         let restart = Button::with_label("Mulai ulang");
         let action_pending = pending_ref.borrow().contains(&unit.name);
+        let protected = is_protected_service(&unit.name);
         start.set_sensitive(unit.active != "active" && !action_pending);
-        stop.set_sensitive(unit.active == "active" && !action_pending);
-        restart.set_sensitive(!action_pending);
+        stop.set_sensitive(unit.active == "active" && !action_pending && !protected);
+        restart.set_sensitive(!action_pending && !protected);
+        if protected {
+            let protection = Label::new(Some(
+                "Layanan inti dilindungi. Hentikan dan mulai ulang dinonaktifkan.",
+            ));
+            protection.add_css_class("muted-copy");
+            protection.set_xalign(0.0);
+            row.append(&protection);
+        }
         let action_buttons = vec![start.downgrade(), stop.downgrade(), restart.downgrade()];
         let service_name = unit.name.clone();
         start.connect_clicked({
@@ -303,6 +312,10 @@ fn run_service_action(
         summary.set_text("Aksi atau nama layanan tidak valid.");
         return;
     }
+    if action != "start" && is_protected_service(name) {
+        summary.set_text("Aksi ditolak. Layanan inti ApinOS dilindungi dari penghentian atau restart.");
+        return;
+    }
 
     if !pending.borrow_mut().insert(name.to_owned()) {
         summary.set_text("Operasi untuk layanan ini masih berjalan.");
@@ -390,6 +403,23 @@ fn monitor_service_action(
             }
         }
     });
+}
+
+fn is_protected_service(name: &str) -> bool {
+    matches!(
+        name,
+        "dbus.service"
+            | "dbus-broker.service"
+            | "systemd-logind.service"
+            | "systemd-udevd.service"
+            | "systemd-journald.service"
+            | "NetworkManager.service"
+            | "networking.service"
+            | "lightdm.service"
+            | "display-manager.service"
+            | "polkit.service"
+            | "udisks2.service"
+    )
 }
 
 fn is_valid_service_name(name: &str) -> bool {
@@ -529,6 +559,14 @@ mod tests {
         assert!(!super::is_valid_service_name("NetworkManager.service;id"));
         assert!(!super::is_valid_service_name("../other.service"));
         assert!(!super::is_valid_service_name("not-a-service"));
+    }
+
+    #[test]
+    fn protects_core_desktop_and_device_services() {
+        assert!(super::is_protected_service("NetworkManager.service"));
+        assert!(super::is_protected_service("lightdm.service"));
+        assert!(super::is_protected_service("dbus.service"));
+        assert!(!super::is_protected_service("cron.service"));
     }
 
     #[test]
