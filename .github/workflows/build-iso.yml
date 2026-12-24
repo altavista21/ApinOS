@@ -1,45 +1,41 @@
-name: Build ApinOS ISO
+name: Build ApinOS v2.1 ISO
 
 on:
-  # ISO builds are manual during feature development.
-  # Run workflow_dispatch only after the development features are ready.
-  workflow_dispatch:
-    inputs:
-      publish_release:
-        description: "Publish the tested ISO as ApinOS v2.0.0"
-        required: true
-        type: boolean
-        default: false
+  push:
+    branches:
+      - release/apinos-v2.1
+    paths:
+      - "config/**"
+      - "scripts/**"
+      - "apps/**"
+      - ".github/workflows/build-iso.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: apinos-iso-build
+  group: apinos-v2.1-release
   cancel-in-progress: false
 
 jobs:
   build:
-    # Do not run the privileged ISO container build for fork-controlled code.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    name: Build ApinOS Debian 13 XFCE ISO
+    name: Build ApinOS v2.1 Debian 13 XFCE ISO
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     permissions:
       contents: read
     steps:
-      - name: Checkout source without persisting credentials
+      - name: Checkout release source without persisting credentials
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Build ApinOS ISO with Debian live-build
+      - name: Build ApinOS ISO with pinned Debian live-build image
         shell: bash
         run: |
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ca-certificates curl
-          # Pin the official Debian Trixie AMD64 build image to its published manifest digest.
           DEBIAN_BUILD_IMAGE="debian:trixie-20261218@sha256:44d3090379a2b9c3035efbb6c4176fcd8f10c4ee8cb929b545126f6dc320b02f"
           docker pull --platform=linux/amd64 "$DEBIAN_BUILD_IMAGE"
           mkdir -p "$RUNNER_TEMP/apinos-apt-cache"
@@ -71,19 +67,24 @@ jobs:
             bash ./scripts/build-iso.sh
           '
 
-      - name: Restore build artifact ownership
-        run: sudo chown -R "$(id -u):$(id -g)" build
+      - name: Prepare uniquely named v2.1 ISO and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo chown -R "$(id -u):$(id -g)" build
+          test -s build/apinos-amd64.iso
+          cp --no-clobber build/apinos-amd64.iso build/ApinOS-v2.1-amd64.iso
+          test -s build/ApinOS-v2.1-amd64.iso
+          sha256sum build/ApinOS-v2.1-amd64.iso > build/ApinOS-v2.1-amd64.iso.sha256
+          sha256sum --check build/ApinOS-v2.1-amd64.iso.sha256
 
-      - name: Generate ISO SHA-256 checksum
-        run: sha256sum build/apinos-amd64.iso > build/apinos-amd64.iso.sha256
-
-      - name: Upload ApinOS ISO and checksum
+      - name: Upload versioned ISO artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: apinos-iso-${{ github.run_number }}
+          name: apinos-v2.1-iso-${{ github.run_number }}
           path: |
-            build/apinos-amd64.iso
-            build/apinos-amd64.iso.sha256
+            build/ApinOS-v2.1-amd64.iso
+            build/ApinOS-v2.1-amd64.iso.sha256
           if-no-files-found: error
           retention-days: 90
 
@@ -91,56 +92,49 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: apinos-build-log-${{ github.run_number }}
+          name: apinos-v2.1-build-log-${{ github.run_number }}
           path: build/live-build.log
           if-no-files-found: ignore
           retention-days: 30
 
   publish:
-    name: Publish ApinOS v2.0.0
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+    name: Publish immutable-versioned ApinOS v2.1.0 release
+    if: github.ref == 'refs/heads/release/apinos-v2.1'
     needs: build
     runs-on: ubuntu-24.04
     permissions:
       actions: read
       contents: write
     steps:
-      - name: Download ISO artifact
+      - name: Download the ISO artifact from this exact run
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           gh run download "$GITHUB_RUN_ID" \
             --repo "$GITHUB_REPOSITORY" \
-            --name "apinos-iso-${GITHUB_RUN_NUMBER}" \
-            --dir build
-          test -s build/apinos-amd64.iso
-          test -s build/apinos-amd64.iso.sha256
+            --name "apinos-v2.1-iso-${GITHUB_RUN_NUMBER}" \
+            --dir release-assets
+          test -s release-assets/ApinOS-v2.1-amd64.iso
+          test -s release-assets/ApinOS-v2.1-amd64.iso.sha256
+          cd release-assets
+          sha256sum --check ApinOS-v2.1-amd64.iso.sha256
 
-      - name: Create v2.0.0 release or add ISO without overwriting assets
+      - name: Create v2.1.0 release without touching previous releases
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
-            echo "Release publishing is allowed only from main." >&2
+          RELEASE_TAG="v2.1.0"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists. Refusing to modify or overwrite it." >&2
             exit 1
           fi
-          RELEASE_TAG="v2.0.0"
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            existing_assets="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
-            for asset in apinos-amd64.iso apinos-amd64.iso.sha256; do
-              if grep -Fxq "$asset" <<< "$existing_assets"; then
-                echo "Asset $asset already exists in $RELEASE_TAG. Refusing to overwrite it." >&2
-                exit 1
-              fi
-            done
-            gh release upload "$RELEASE_TAG" build/apinos-amd64.iso build/apinos-amd64.iso.sha256 --repo "$GITHUB_REPOSITORY"
-          else
-            gh release create "$RELEASE_TAG" build/apinos-amd64.iso build/apinos-amd64.iso.sha256 \
-              --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
-              --title "ApinOS 2.0.0" \
-              --notes "ApinOS 2.0.0 release. Review the release notes and verify the ISO checksum before installation."
-          fi
+          gh release create "$RELEASE_TAG" \
+            release-assets/ApinOS-v2.1-amd64.iso \
+            release-assets/ApinOS-v2.1-amd64.iso.sha256 \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "ApinOS v2.1" \
+            --notes "ApinOS v2.1. Built from the dedicated release/apinos-v2.1 branch. Verify the SHA-256 checksum before installation. This release is separate from and does not replace ApinOS v2.0.0."
