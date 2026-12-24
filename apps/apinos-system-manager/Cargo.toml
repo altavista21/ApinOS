@@ -6,4 +6,4 @@ description = "Professional system management dashboard for ApinOS"
 license = "GPL-3.0-or-later"
 
 [dependencies]
-gtk4 = "=0.9.7"
+gtk4 = "=0.11.5"
