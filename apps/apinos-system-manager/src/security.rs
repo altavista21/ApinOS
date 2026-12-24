@@ -50,7 +50,7 @@ pub fn page() -> GtkBox {
     refresh.set_halign(gtk::Align::Start);
 
     let results = GtkBox::new(Orientation::Vertical, 10);
-    render_findings(&results, &summary);
+    append_message(&results, "Tekan Periksa ulang untuk membaca status firewall dan memeriksa konfigurasi keamanan. Pemeriksaan firewall meminta autentikasi administrator.");
 
     refresh.connect_clicked({
         let results = results.clone();
@@ -126,7 +126,10 @@ fn collect_findings() -> Vec<Finding> {
 }
 
 fn check_firewall() -> Finding {
-    match Command::new("/usr/sbin/ufw").arg("status").output() {
+    match Command::new("/usr/bin/pkexec")
+        .args(["/usr/sbin/ufw", "status"])
+        .output()
+    {
         Ok(output) if output.status.success() => {
             match parse_firewall_status(&String::from_utf8_lossy(&output.stdout)) {
                 Some(true) => Finding {
@@ -153,7 +156,10 @@ fn check_firewall() -> Finding {
             title: "Firewall UFW",
             state: FindingState::Unavailable,
             status: "Pemeriksaan gagal".to_owned(),
-            detail: command_error(&output.stderr, "UFW tidak dapat membaca status firewall."),
+            detail: command_error(
+                &output.stderr,
+                "Autentikasi dibatalkan atau UFW tidak dapat membaca status firewall.",
+            ),
         },
         Err(error) => Finding {
             title: "Firewall UFW",
@@ -296,6 +302,14 @@ fn command_error(stderr: &[u8], fallback: &str) -> String {
     } else {
         detail
     }
+}
+
+fn append_message(container: &GtkBox, message: &str) {
+    let label = Label::new(Some(message));
+    label.add_css_class("muted-copy");
+    label.set_xalign(0.0);
+    label.set_wrap(true);
+    container.append(&label);
 }
 
 fn clear_box(container: &GtkBox) {
