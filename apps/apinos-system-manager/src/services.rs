@@ -313,7 +313,9 @@ fn run_service_action(
         return;
     }
     if action != "start" && is_protected_service(name) {
-        summary.set_text("Aksi ditolak. Layanan inti ApinOS dilindungi dari penghentian atau restart.");
+        summary.set_text(
+            "Aksi ditolak. Layanan inti ApinOS dilindungi dari penghentian atau restart.",
+        );
         return;
     }
 
