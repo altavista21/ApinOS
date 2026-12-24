@@ -75,8 +75,11 @@ jobs:
           test -s build/apinos-amd64.iso
           cp --no-clobber build/apinos-amd64.iso build/ApinOS-v2.1-amd64.iso
           test -s build/ApinOS-v2.1-amd64.iso
-          sha256sum build/ApinOS-v2.1-amd64.iso > build/ApinOS-v2.1-amd64.iso.sha256
-          sha256sum --check build/ApinOS-v2.1-amd64.iso.sha256
+          (
+            cd build
+            sha256sum ApinOS-v2.1-amd64.iso > ApinOS-v2.1-amd64.iso.sha256
+            sha256sum --check ApinOS-v2.1-amd64.iso.sha256
+          )
 
       - name: Upload versioned ISO artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
